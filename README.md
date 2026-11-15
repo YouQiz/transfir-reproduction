@@ -1,12 +1,17 @@
 # Reproducing TransFIR: an unexplained 4% gap and the cost of evaluation protocol choices
 
+[![DOI](https://img.shields.io/badge/citation-CITATION.cff-blue)](CITATION.cff)
+
 Reproduction artifact for **TransFIR** — *Inductive Reasoning for Temporal Knowledge Graphs with
 Emerging Entities* (ICLR 2026, arXiv:2604.10164), repository
 [`zhaodazhuang2333/TransFIR`](https://github.com/zhaodazhuang2333/TransFIR) @ `0ccc729`.
 
+Canonical copy: <https://github.com/YouQiz/transfir-reproduction> (version 0.4.0).
+
 This artifact contains (i) a filtered evaluator for TransFIR, (ii) the minimal patches required to
-reproduce the published number, (iii) per-query ranks, slice analysis, and (iv) the paper draft
-written from these results.
+reproduce the published number, (iii) per-query ranks, slice analysis, (iv) four training-time repair
+variants with the control that withdrew one of our own claims, and (v) the paper draft written from
+these results.
 
 ---
 

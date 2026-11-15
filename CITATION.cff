@@ -1,4 +1,4 @@
-﻿cff-version: 1.2.0
+cff-version: 1.2.0
 message: "If you use this artifact, please cite it as below."
 title: "Three numbers for one model: reproducing TransFIR and the protocol dependence of a TKG benchmark"
 abstract: >-
@@ -6,7 +6,11 @@ abstract: >-
   several ranking protocols for temporal knowledge graph link prediction, minimal patches
   for the defects found in the released code, per-query ranks, slice analysis, a static
   protocol audit of 26 TKG codebases, a measured run-to-run variance study, two negative
-  results for natural interventions, and the manuscript written from these results.
+  results for natural interventions, four training-time repair variants (one of which,
+  blanking the interaction chain of 15 percent of training queries, raises the full
+  ICEWS14 ranking from 0.3403 to 0.3627 over three seeds and stacks with inference-time
+  calibration to 0.1846 emerging / 0.3634 full-query), the control that withdrew the
+  cold-start interpretation of that result, and the manuscript written from these results.
 authors:
   - family-names: Chen
     given-names: Junrong
@@ -15,6 +19,8 @@ type: software
 license: MIT
 version: 0.4.0
 date-released: 2026-11-08
+repository-code: "https://github.com/YouQiz/transfir-reproduction"
+url: "https://github.com/YouQiz/transfir-reproduction"
 references:
   - type: conference-paper
     title: "Inductive Reasoning for Temporal Knowledge Graphs with Emerging Entities"
