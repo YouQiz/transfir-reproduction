@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# matplotlib cache created by make_figures.py under sandboxed environments
+.mplconfig/
+
+# Large artifacts that must not be committed
+*.pth
+*.pkl
+*.npz
+data/
+results/runs/
+*.tar.gz
+
+# ... except the per-query rank dumps, which the paper promises to release and
+# which back every number in the tables (0.5-2 MB each)
+!results/*.npz
+!results/ranks_*.npz
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

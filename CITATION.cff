@@ -1,0 +1,31 @@
+﻿cff-version: 1.2.0
+message: "If you use this artifact, please cite it as below."
+title: "Three numbers for one model: reproducing TransFIR and the protocol dependence of a TKG benchmark"
+abstract: >-
+  Reproduction artifact for TransFIR (ICLR 2026). Contains an evaluator implementing
+  several ranking protocols for temporal knowledge graph link prediction, minimal patches
+  for the defects found in the released code, per-query ranks, slice analysis, a static
+  protocol audit of 26 TKG codebases, a measured run-to-run variance study, two negative
+  results for natural interventions, and the manuscript written from these results.
+authors:
+  - family-names: Chen
+    given-names: Junrong
+    email: taco222@qq.com
+type: software
+license: MIT
+version: 0.4.0
+date-released: 2026-11-08
+references:
+  - type: conference-paper
+    title: "Inductive Reasoning for Temporal Knowledge Graphs with Emerging Entities"
+    authors:
+      - family-names: Zhao
+        given-names: Ze
+      - family-names: He
+        given-names: Yuhui
+      - family-names: Gan
+        given-names: Xiaoying
+    conference:
+      name: "International Conference on Learning Representations (ICLR)"
+    year: 2026
+

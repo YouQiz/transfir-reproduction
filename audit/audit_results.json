@@ -1,0 +1,294 @@
+{
+  "n_repositories": 26,
+  "n_filtered_evidence": 20,
+  "n_tie_aware": 2,
+  "n_no_filter_evidence": 6,
+  "repositories": [
+    {
+      "name": "ATISE",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 4,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "BoxTE",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 8,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "CEN",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 21,
+        "filtered": 7,
+        "neg_sentinel": 2,
+        "sort": 5
+      }
+    },
+    {
+      "name": "CENET",
+      "filtered_evidence": false,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 0,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "ChapTER",
+      "filtered_evidence": false,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 0,
+        "neg_sentinel": 0,
+        "sort": 1
+      }
+    },
+    {
+      "name": "CognTKE",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 10,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "DaeMon",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 2,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "DiffuTKG",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 32,
+        "filtered": 32,
+        "neg_sentinel": 4,
+        "sort": 3
+      }
+    },
+    {
+      "name": "EvoKG",
+      "filtered_evidence": false,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 0,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "GenTKG",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 1,
+        "neg_sentinel": 1,
+        "sort": 6
+      }
+    },
+    {
+      "name": "HiSMatch",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 21,
+        "filtered": 8,
+        "neg_sentinel": 4,
+        "sort": 7
+      }
+    },
+    {
+      "name": "HyTE",
+      "filtered_evidence": false,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 0,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "MemoTime",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 100,
+        "neg_sentinel": 0,
+        "sort": 3
+      }
+    },
+    {
+      "name": "NBFNet",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 4,
+        "neg_sentinel": 4,
+        "sort": 0
+      }
+    },
+    {
+      "name": "RE-GCN",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 21,
+        "filtered": 7,
+        "neg_sentinel": 2,
+        "sort": 5
+      }
+    },
+    {
+      "name": "STKET",
+      "filtered_evidence": false,
+      "tie_aware": true,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 0,
+        "neg_sentinel": 0,
+        "sort": 15
+      }
+    },
+    {
+      "name": "TGB",
+      "filtered_evidence": true,
+      "tie_aware": true,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 92,
+        "neg_sentinel": 2,
+        "sort": 5
+      }
+    },
+    {
+      "name": "TKG-Forecasting-Evaluation",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 17,
+        "filtered": 12,
+        "neg_sentinel": 2,
+        "sort": 2
+      }
+    },
+    {
+      "name": "TLT-KGE",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 17,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "TeAST",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 9,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "TeLM",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 9,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "TempoQR",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 17,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    },
+    {
+      "name": "TiPNN",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 6,
+        "neg_sentinel": 3,
+        "sort": 1
+      }
+    },
+    {
+      "name": "TransFIR",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 6,
+        "filtered": 7,
+        "neg_sentinel": 1,
+        "sort": 5
+      }
+    },
+    {
+      "name": "ULTRA",
+      "filtered_evidence": true,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 73,
+        "neg_sentinel": 7,
+        "sort": 6
+      }
+    },
+    {
+      "name": "de-simple",
+      "filtered_evidence": false,
+      "tie_aware": false,
+      "counts": {
+        "all_ans": 0,
+        "filtered": 0,
+        "neg_sentinel": 0,
+        "sort": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "dataset": "ICEWS14",
+    "n_triples": 90730,
+    "time_min": 1,
+    "time_max": 365,
+    "time_span_days": 365,
+    "test_queries": 7371,
+    "head_never_seen": 193,
+    "gap_median_days": 19,
+    "gap_p90_days": 50,
+    "gap_mean_days": 27.6,
+    "bucket_share": {
+      "0-10": 0.2418,
+      "11-30": 0.5277,
+      "31-90": 0.1583,
+      "90+": 0.046
+    }
+  },
+  {
+    "dataset": "ICEWS05-15",
+    "n_triples": 461329,
+    "time_min": 0,
+    "time_max": 4016,
+    "time_span_days": 4017,
+    "test_queries": 46159,
+    "head_never_seen": 528,
+    "gap_median_days": 197,
+    "gap_p90_days": 353,
+    "gap_mean_days": 224.8,
+    "bucket_share": {
+      "0-10": 0.0106,
+      "11-30": 0.0438,
+      "31-90": 0.1545,
+      "90+": 0.7796
+    }
+  }
+]

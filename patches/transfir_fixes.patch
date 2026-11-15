@@ -1,0 +1,369 @@
+# Minimal patches applied to the released TransFIR code (commit 0ccc729).
+# Apply from the repository root:  git apply transfir_fixes.patch
+
+--- a/model.py
++++ b/model.py
+@@ -1,3 +1,4 @@
++import os
+ import torch
+ import numpy as np
+ from sklearn.cluster import KMeans
+@@ -624,7 +625,12 @@
+ 		# vq_loss = commit_loss + usage_loss
+ 
+ 		# EMA 鏇存柊
+-		self._update_ema(x.detach(), idx)
++		# [PATCH 5] EMA must not update at inference time: it mutates the codebook
++		# (and dead-code revival draws random vectors), making evaluation
++		# non-idempotent and checkpoints unable to reproduce their own numbers.
++		# [PATCH 5b] env switch to restore the released behaviour (EMA updates during eval)
++		if self.training or os.environ.get('VQ_EMA_EVAL') == '1':
++			self._update_ema(x.detach(), idx)
+ 
+ 		aux = {"usage_entropy": entropy.detach(),
+ 			   "perplexity": entropy.exp().detach(),
+@@ -703,17 +709,36 @@
+ 			self.project = nn.Linear(word_embedding_dim, entity_dim)
+ 		else:
+ 			self.project = nn.Linear(entity_dim, entity_dim)
+-		self.relation_embedding = nn.Parameter(torch.Tensor(num_rel, relation_dim)).to(device)
+-		self.empty_embedding = nn.Parameter(torch.Tensor(1, entity_dim)).to(device)
+-		self.cls_embedding = nn.Parameter(torch.Tensor(4, entity_dim)).to(device)
+-
+-		nn.init.xavier_uniform_(self.relation_embedding, gain=nn.init.calculate_gain('relu'))
+-		nn.init.xavier_uniform_(self.empty_embedding, gain=nn.init.calculate_gain('relu'))
+-		nn.init.xavier_uniform_(self.cls_embedding, gain=nn.init.calculate_gain('relu'))
+-
+-
+-		self.filling_embedding = nn.Parameter(torch.Tensor(1, entity_dim)).to(device)
+-		nn.init.xavier_uniform_(self.filling_embedding, gain=nn.init.calculate_gain('relu'))
++		# [PATCH 10] The released code writes
++		#     nn.Parameter(torch.Tensor(...)).to(device)
++		# and .to() on a Parameter returns a plain Tensor, so these four never reach
++		# parameters()/state_dict(): they are never trained and never saved.  With
++		# TRANSFIR_REGISTER=1 they are built as real Parameters on the device, so the
++		# decoder's relation embedding (on the forward path, model.py:827) becomes
++		# trainable and survives checkpointing.  Default keeps the released behaviour.
++		_register_params = os.environ.get('TRANSFIR_REGISTER') == '1'
++		if _register_params:
++			self.relation_embedding = nn.Parameter(torch.empty(num_rel, relation_dim, device=device))
++			self.empty_embedding = nn.Parameter(torch.empty(1, entity_dim, device=device))
++			self.cls_embedding = nn.Parameter(torch.empty(4, entity_dim, device=device))
++		else:
++			self.relation_embedding = nn.Parameter(torch.Tensor(num_rel, relation_dim)).to(device)
++			self.empty_embedding = nn.Parameter(torch.Tensor(1, entity_dim)).to(device)
++			self.cls_embedding = nn.Parameter(torch.Tensor(4, entity_dim)).to(device)
++
++		# in-place init on a leaf Parameter has to stay outside the autograd graph
++		with torch.no_grad():
++			nn.init.xavier_uniform_(self.relation_embedding, gain=nn.init.calculate_gain('relu'))
++			nn.init.xavier_uniform_(self.empty_embedding, gain=nn.init.calculate_gain('relu'))
++			nn.init.xavier_uniform_(self.cls_embedding, gain=nn.init.calculate_gain('relu'))
++
++
++		if _register_params:
++			self.filling_embedding = nn.Parameter(torch.empty(1, entity_dim, device=device))
++		else:
++			self.filling_embedding = nn.Parameter(torch.Tensor(1, entity_dim)).to(device)
++		with torch.no_grad():
++			nn.init.xavier_uniform_(self.filling_embedding, gain=nn.init.calculate_gain('relu'))
+ 
+ 		self.merge_layer = nn.Linear(entity_dim+relation_dim, entity_dim)
+ 		self.encoder = TransformerEncoder_with_query(num_layers, entity_dim, num_heads, entity_dim * 2, dropout)
+@@ -731,6 +756,46 @@
+ 		self.VQDecoder = CodebookDecoder(num_codes=self.num_code, embedding_dim=entity_dim)
+ 
+ 		self.Drift = BasicDriftMLP(entity_dim)
++		# [PATCH 7] learnable staleness decay on the interaction-chain attention.
++		# Motivation: error-slice analysis shows MRR decays monotonically with the
++		# age of an entity's last interaction (0.454 -> 0.335 from Q1 to Q4), and
++		# single-interaction entities are dominated by stale evidence.
++		# [PATCH 7b] the decay is OFF by default, so the default configuration is
++		# bit-for-bit the released model (no extra parameter -> checkpoints trained
++		# before this patch still load with strict=True).  Set TRANSFIR_DECAY=1 to
++		# enable the experiment.
++		self.use_time_decay = os.environ.get('TRANSFIR_DECAY') == '1'
++		if self.use_time_decay:
++			self.time_decay_gamma = nn.Parameter(torch.tensor(0.5))
++		# [PATCH 11] A: bias-aware training (train-time logit adjustment).
++		# The post-hoc study (repro/hubness_probe.py) showed that part of the error on
++		# emerging queries is a query-independent per-entity score bias, NOT missing
++		# representational capacity.  Here the same quantity is estimated online from
++		# the model's own logits (EMA, stop-grad) and subtracted INSIDE the training
++		# objective, so the representation is optimised under the de-biased objective
++		# instead of being corrected after the fact.
++		# Equilibrium argument: the loss depends on (s - alpha * mean_e[s]); with
++		# alpha < 1 the only fixed point has mean_e[s] -> 0, i.e. training itself
++		# removes the bias from the raw scores.  That is falsifiable: A must improve
++		# the RAW emerging MRR, not only the post-hoc corrected one.
++		# Buffer is non-persistent so the released state_dict layout is unchanged.
++		self.use_bias_train = os.environ.get('TRANSFIR_BIAS_TRAIN') == '1'
++		self.bias_alpha = float(os.environ.get('TRANSFIR_BIAS_ALPHA', '0.5'))
++		self.bias_beta = float(os.environ.get('TRANSFIR_BIAS_BETA', '0.05'))
++		if self.use_bias_train:
++			self.register_buffer('logit_bias', torch.zeros(num_ent), persistent=False)
++		# [PATCH 11b] A2: the EMA version above is a *lagged self-reference*: raising
++		# s_e gains 1.0 now while the penalty only grows by alpha*beta, i.e. positive
++		# feedback.  Measured: centred bias std 1.13 -> 3.10 over 49 epochs and raw
++		# emerging MRR 0.0922 (vs 0.1605).  The stable replacement uses a FIXED prior:
++		# the training-split tail frequency, standardised to unit std, added to every
++		# candidate logit.  Frequent entities then need a LOWER raw score to explain
++		# the same likelihood, so the raw scores at test time come out de-biased.
++		# No feedback loop: the term is a constant vector.
++		self.use_prior_train = os.environ.get('TRANSFIR_BIAS_PRIOR') == '1'
++		self.prior_tau = float(os.environ.get('TRANSFIR_BIAS_TAU', '0.5'))
++		if self.use_prior_train:
++			self.register_buffer('log_prior_z', torch.zeros(num_ent), persistent=False)
+ 		self.ablation = ablation
+ 		# self.pseudo_labels = self.cluster.generate_pseudo_types(entity_embedding.to('cuda'))
+ 		print('init model')
+@@ -738,8 +803,9 @@
+ 		print('relation_embedding', self.relation_embedding.shape)
+ 
+ 	
+-	def forward(self, triples, chain_embedding, chain_mask, embedding_dict):
+-		torch.autograd.set_detect_anomaly(True)
++	def forward(self, triples, chain_embedding, chain_mask, embedding_dict, dt=None):
++		# [PATCH 1] debug-only global flag; huge slowdown, no numerical effect
++		# torch.autograd.set_detect_anomaly(True)
+ 		ground_truth = triples
+ 		query_relation_embedding = embedding_dict['relation_embedding'][ground_truth[:, 1]]
+ 		# pdb.set_trace()
+@@ -749,7 +815,14 @@
+ 			chain_embedding = self.encoder(chain_embedding)
+ 			chain_weight_embedding = chain_embedding + query_relation_embedding.unsqueeze(1)
+ 			chain_weight_embedding = chain_weight_embedding.reshape(-1, self.entity_dim)
+-			att = F.softmax(self.w2(chain_weight_embedding).reshape(chain_embedding.shape[0], -1), dim=1)
++			att_logits = self.w2(chain_weight_embedding).reshape(chain_embedding.shape[0], -1)
++			if dt is not None and self.use_time_decay:
++				# [PATCH 7] stale interactions get a lower attention weight.
++				# dt is the raw gap (query_time - event_time); padding entries are -1
++				# and are clamped to 0 so they are not decayed.
++				_dt = dt.clamp(min=0).float() / 365.0
++				att_logits = att_logits - self.time_decay_gamma * _dt
++			att = F.softmax(att_logits, dim=1)
+ 			chain_embedding_flatten = att.unsqueeze(-1) * chain_embedding
+ 			chain_embedding = torch.mean(chain_embedding_flatten, dim=1)
+ 			if self.ablation == 'no_batchnorm':
+@@ -784,7 +857,10 @@
+ 		drift_weight = self.Drift(drift_query_embedding)
+ 
+ 		query_entity_unique = query_entity.unique() 
+-		not_query_entity = torch.tensor([i for i in range(self.num_ents) if i not in query_entity_unique])
++		# [PATCH 2] equivalent set-difference without python loop / per-element GPU sync
++		_all_mask = torch.ones(self.num_ents, dtype=torch.bool, device=query_entity.device)
++		_all_mask[query_entity_unique] = False
++		not_query_entity = _all_mask.nonzero(as_tuple=False).squeeze(-1)
+ 		dynamic_entity_embedding = static_entity_embedding.clone()
+ 
+ 		if self.ablation in ['no_drift', 'no_codebook']:
+@@ -803,6 +879,17 @@
+ 			loss = F.nll_loss(scores_en, label)
+ 			return scores_en, loss
+ 		scores_ob = scores_ob + 0.1 * VQ_score
++		# [PATCH 11] bias-aware training, see __init__.
++		if self.use_bias_train:
++			if self.training:
++				with torch.no_grad():
++					self.logit_bias.mul_(1.0 - self.bias_beta).add_(
++						self.bias_beta * scores_ob.detach().mean(dim=0))
++			_b = self.logit_bias - self.logit_bias.mean()
++			scores_ob = scores_ob - self.bias_alpha * _b.unsqueeze(0)
++		# [PATCH 11b] A2: fixed-prior logit adjustment (stable variant of A).
++		if self.use_prior_train:
++			scores_ob = scores_ob + self.prior_tau * self.log_prior_z.unsqueeze(0)
+ 		scores_en = F.log_softmax(scores_ob, dim=1)
+ 
+ 		loss = F.nll_loss(scores_en, label) + 0.1*vq_loss
+
+--- a/main.py
++++ b/main.py
+@@ -40,7 +40,8 @@
+ def create_timestamped_dir(base_dir, args):
+     timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+     results_dir = os.path.join(base_dir, timestamp)
+-    results_dir = results_dir + f"_dataset_{args.dataset}_history_len_{args.history_len}_max_length_{args.max_length}_hidden_dim_{args.hidden_dim}_num_layers_{args.num_layers}_num_heads_{args.num_heads}_num_codes_{args.num_code}_ratio_{args.split_ratio}_tips_{args.tips}"
++    # [PATCH 3] short dir name: Windows MAX_PATH would exceed 260 chars
++    results_dir = results_dir + f"_{args.dataset}_s{args.split_ratio}_L{args.max_length}_d{args.hidden_dim}_l{args.num_layers}_c{args.num_code}"
+     os.makedirs(results_dir, exist_ok=True)
+     return results_dir
+ 
+@@ -139,7 +140,11 @@
+     return one_hop_chain_embedding, one_hop_mask
+ 
+ 
+-def prepare_data_one_hop_chain(ground_truth, data, embedding_dict, model, one_hop_length=30):
++# [PATCH 12] B: cold-start simulation bookkeeping.
++COLD_STATS = {'masked': 0, 'total': 0}
++
++
++def prepare_data_one_hop_chain(ground_truth, data, embedding_dict, model, one_hop_length=30, simulate_cold=False):
+     length = len(data)
+     one_hop_chain_all = np.zeros((length, one_hop_length, 4))-1
+     entity_embedding, relation_embedding, cls_embedding, missing_embedding = embedding_dict['entity_embedding'], embedding_dict['relation_embedding'], embedding_dict['cls_embedding'], embedding_dict['missing_embedding']
+@@ -152,6 +157,31 @@
+             one_hop_chain = one_hop_chain[topk_index.squeeze().detach().cpu().numpy()]
+         one_hop_chain_all[idx, :len(one_hop_chain), :4] = one_hop_chain
+         one_hop_chain_all[idx, :len(one_hop_chain), 3] = ground_truth[idx, 3] - one_hop_chain_all[idx, :len(one_hop_chain), 3]
++    # [PATCH 12] B: cold-start simulation.
++    # TransFIR never experiences the regime it is tested on: every training head has
++    # observed interactions, while the emerging queries have an EMPTY interaction
++    # chain.  Blanking the whole chain (all -1 -> mask all-pad) reuses the exact code
++    # path that is taken at test time for a zero-history entity, so the model is
++    # forced to predict from (frozen text embedding of the head, relation, codebook
++    # prior) only.  Applied to the training split only; validation/test are untouched.
++    if simulate_cold:
++        _p = float(os.environ.get('TRANSFIR_COLD_P', '0.15'))
++        _mode = os.environ.get('TRANSFIR_COLD_MODE', 'blank')
++        _n = int(round(length * _p))
++        if _n > 0:
++            _idx = np.random.choice(length, size=_n, replace=False)
++            if _mode == 'trunc':
++                # [PATCH 12b] control for "B is just dropout": keep the single most
++                # recent interaction instead of blanking the whole chain.  Information
++                # is reduced but the query never looks like the empty-chain test
++                # regime, so a gain here means regularisation, not cold-start training.
++                _keep = one_hop_chain_all[_idx, 0:1, :].copy()
++                one_hop_chain_all[_idx] = -1
++                one_hop_chain_all[_idx, 0:1, :] = _keep
++            else:
++                one_hop_chain_all[_idx] = -1
++            COLD_STATS['masked'] += _n
++        COLD_STATS['total'] += length
+     head = ground_truth[:, 0]
+     
+     chain_embedding, chain_mask = get_embedding_only_one_hop(head, torch.tensor(one_hop_chain_all).to('cuda'), embedding_dict, model, device='cuda')
+@@ -299,6 +329,19 @@
+         else:
+             embedding_dict = get_init_embedding(args.word_embedding_path, data.num_nodes, data.num_rels, args.hidden_dim, device=device)
+         model = MyModel(data.num_nodes, data.num_rels, num_heads = args.num_heads, entity_dim=args.hidden_dim, relation_dim=args.hidden_dim, num_layers=args.num_layers, dropout=args.dropout, word_embedding=args.word_embedding, word_embedding_path=args.word_embedding_path, layer_norm=args.layer_norm, word_embedding_dim = args.word_embedding_dim, num_code = args.num_code, ablation=args.ablation).to(device)
++        # [PATCH 11b] A2: fixed prior = training-split tail frequency, standardised to
++        # unit std.  Training split only (valid/test never enter the prior), so this is
++        # not label leakage; standardising makes prior_tau mean the same thing as the
++        # post-hoc alpha in F6, which also multiplied a unit-std bias.
++        if getattr(model, 'use_prior_train', False):
++            _cnt = np.bincount(data.train[:, 2].astype(np.int64),
++                               minlength=data.num_nodes).astype(np.float64)
++            _pi = (_cnt + 0.5) / (_cnt.sum() + 0.5 * data.num_nodes)
++            _lp = np.log(_pi)
++            _lp = (_lp - _lp.mean()) / max(_lp.std(), 1e-8)
++            model.log_prior_z.copy_(torch.as_tensor(_lp, dtype=torch.float32, device=device))
++            print(f"[PATCH 11b] prior tau={model.prior_tau}, z range "
++                  f"[{_lp.min():.2f}, {_lp.max():.2f}], corr(count,z) checked by eval")
+         if args.ablation in ['no_word_embedding']:
+             all_params = list(model.parameters()) + [embedding_dict['relation_embedding'], embedding_dict['cls_embedding'], embedding_dict['missing_embedding'], embedding_dict['entity_embedding']]
+         else:
+@@ -307,7 +350,7 @@
+         best_val_loss = 100000
+         patience = 0
+         max_patience = args.patience
+-        model_name = f"model_dataset_{args.dataset}_history_len_{args.history_len}_max_length_{args.max_length}_hidden_dim_{args.hidden_dim}_num_layers_{args.num_layers}_num_heads_{args.num_heads}_num_codes_{args.num_code}_tips_{args.tips}_seed_{seed}.pth"
++        model_name = f"model_{args.dataset}_s{args.split_ratio}_L{args.max_length}_d{args.hidden_dim}_l{args.num_layers}_c{args.num_code}_seed_{seed}.pth"
+         best_val_mrr = 0
+         for epoch in range(args.epochs):
+             model.train()
+@@ -322,13 +365,15 @@
+                 for batch_id in range(2):
+                     start_id = int(batch_id * len(data_for_year) / 2)
+                     end_id = int((batch_id + 1) * len(data_for_year)/ 2)
+-                    chain_embedding, chain_mask, _ = prepare_data_one_hop_chain(data_for_year, history_data, embedding_dict, model, one_hop_length=args.max_length)
++                    chain_embedding, chain_mask, select_chain = prepare_data_one_hop_chain(data_for_year, history_data, embedding_dict, model, one_hop_length=args.max_length, simulate_cold=os.environ.get('TRANSFIR_COLD_MASK') == '1')
+                     triples = data_for_year[start_id:end_id]
+                     chain_embedding = chain_embedding[start_id:end_id]
+                     chain_mask = chain_mask[start_id:end_id]
++                    select_chain = select_chain[start_id:end_id]
+ 
+                     triples = triples.to(device)
+-                    score, loss = model(triples, chain_embedding, chain_mask, embedding_dict)
++                    score, loss = model(triples, chain_embedding, chain_mask, embedding_dict,
++                                        dt=torch.as_tensor(select_chain[:, :, 3], dtype=torch.float, device=device))
+                     # print(loss)
+                     loss.backward()
+                     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+@@ -343,6 +388,13 @@
+             
+             print(f"Epoch: {epoch}, Train Loss: {train_loss/len(train_loss_list):.4f}")
+             print(f"MRR: {mrr:.4f}, Hit1: {hit1:.4f}, Hit3: {hit3:.4f}, Hit10: {hit10:.4f}")
++            if COLD_STATS['total']:
++                print(f"[PATCH 12] cold-sim masked {COLD_STATS['masked']}/{COLD_STATS['total']} = {COLD_STATS['masked']/COLD_STATS['total']:.3f}")
++                COLD_STATS['masked'] = 0
++                COLD_STATS['total'] = 0
++            if getattr(model, 'use_bias_train', False):
++                _bc = model.logit_bias - model.logit_bias.mean()
++                print(f"[PATCH 11] bias centred std {_bc.std().item():.4f}, absmax {_bc.abs().max().item():.4f}")
+ 
+             model.eval()
+             valid_loss = 0
+@@ -367,7 +419,8 @@
+                         chain_mask = chain_mask[start_id:end_id]
+                         select_chain = select_chain[start_id:end_id]
+                         triples = triples.to(device)
+-                        score, loss = model(triples, chain_embedding, chain_mask, embedding_dict)
++                        score, loss = model(triples, chain_embedding, chain_mask, embedding_dict,
++                                            dt=torch.as_tensor(select_chain[:, :, 3], dtype=torch.float, device=device))
+                         valid_loss += loss.item()
+                         valid_loss_list.append(loss.item())
+                         rank = utils.get_rank(score, triples[:, 2])
+@@ -413,7 +466,34 @@
+                             chain_mask = chain_mask[start_id:end_id]
+                             select_chain = select_chain[start_id:end_id]
+                             triples = triples.to(device)
+-                            score, loss = model(triples, chain_embedding, chain_mask, embedding_dict)
++                            score, loss = model(triples, chain_embedding, chain_mask, embedding_dict,
++                                                dt=torch.as_tensor(select_chain[:, :, 3], dtype=torch.float, device=device))
++                            if os.environ.get('DUMP_DIR') and year == len(train_time) + len(valid_time) and batch_id == 0:
++                                _dd = os.environ['DUMP_DIR']
++                                os.makedirs(_dd, exist_ok=True)
++                                np.save(os.path.join(_dd, 'score_main.npy'), score.detach().cpu().numpy())
++                                np.save(os.path.join(_dd, 'triples_main.npy'), triples.cpu().numpy())
++                                np.save(os.path.join(_dd, 'chain_main.npy'), chain_embedding.detach().cpu().numpy())
++                                import json as _json
++                                _sums = {
++                                    'model.entity_embedding': float(model.entity_embedding.sum()),
++                                    'dict.entity_embedding': float(embedding_dict['entity_embedding'].sum()),
++                                    'model.relation_embedding': float(model.relation_embedding.sum()),
++                                    'dict.relation_embedding': float(embedding_dict['relation_embedding'].sum()),
++                                    'codebook': float(model.VQDecoder.codebook.sum()),
++                                    'ema_count': 0.0,
++                                    'rel_absmax': float(model.relation_embedding.abs().max()),
++                                    'rel_absmean': float(model.relation_embedding.abs().mean()),
++                                    'model_cls_absmax': float(model.cls_embedding.abs().max()),
++                                    'model_empty_absmax': float(model.empty_embedding.abs().max()),
++                                    'dict_cls': float(embedding_dict['cls_embedding'].sum()),
++                                    'dict_missing': float(embedding_dict['missing_embedding'].sum()),
++                                    'bn_relation.mean': float(model.bn_relation.running_mean.sum()),
++                                    'project.w': float(model.project.weight.sum()),
++                                    'model.training': int(model.training),
++                                }
++                                with open(os.path.join(_dd, 'sums_main.json'), 'w') as _jf:
++                                    _json.dump(_sums, _jf, indent=2)
+                             test_loss += loss.item()
+                             test_loss_list.append(loss.item())
+                             rank = utils.get_rank(score, triples[:, 2])
+@@ -441,9 +521,14 @@
+                 patience = 0
+                 ## save the model
+                 model_path = os.path.join(results_dir, model_name)
+-                embedding_path = os.path.join(results_dir, f"embedding_dataset_{args.dataset}_history_len_{args.history_len}_max_length_{args.max_length}_hidden_dim_{args.hidden_dim}_num_layers_{args.num_layers}_num_heads_{args.num_heads}_num_codes_{args.num_code}_tips_{args.tips}_seed_{seed}.pth")
++                embedding_path = os.path.join(results_dir, f"embedding_{args.dataset}_s{args.split_ratio}_L{args.max_length}_d{args.hidden_dim}_l{args.num_layers}_c{args.num_code}_seed_{seed}.pth")
+                 torch.save(model.state_dict(), model_path)
+                 torch.save(embedding_dict, embedding_path)
++                # [PATCH 11] sidecar: the EMA bias is a non-persistent buffer, so it is
++                # not inside the checkpoint; eval_filtered.py needs it explicitly.
++                if getattr(model, 'use_bias_train', False):
++                    np.save(os.path.join(results_dir, 'bias_' + model_name.replace('.pth', '.npy')),
++                            model.logit_bias.detach().cpu().numpy())
+             else:
+                 patience += 1
+             if patience > max_patience:
+@@ -458,6 +543,10 @@
+ 
+     
+     print("Best results for each seed:")
++    # [PATCH 4] machine-readable record: stdout logger truncates long lines
++    import json as _json
++    with open(os.path.join(results_dir, 'metrics.json'), 'w') as _f:
++        _json.dump({'args': vars(args), 'per_seed': {str(k): v for k, v in best_result_dict.items()}}, _f, indent=2, default=str)
+     for seed, result in best_result_dict.items():
+         print(f"Seed {seed}: MRR: {result['all_mrr']:.4f}, Hit1: {result['all_hit1']:.4f}, Hit3: {result['all_hit3']:.4f}, Hit10: {result['all_hit10']:.4f}, "
+               f"Unknown_MRR: {result['unknown_mrr']:.4f}, Unknown_Hit1: {result['unknown_hit1']:.4f}, Unknown_Hit3: {result['unknown_hit3']:.4f}, Unknown_Hit10: {result['unknown_hit10']:.4f}"
