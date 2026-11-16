@@ -93,7 +93,7 @@ def main():
             "run_to_run_sd": cmp["noise_sd"],
             "three_vs_three_floor_95": 1.96 * (2 ** 0.5) * cmp["noise_sd"] / (3 ** 0.5),
         },
-        "variants": {v: agg(v) for v in ("A", "A2", "B", "Btrunc")},
+        "variants": {v: agg(v) for v in ("A", "A2", "B", "Btrunc", "F", "Frev")},
     }
 
     # ---- calibration on top of B -----------------------------------------
@@ -268,6 +268,45 @@ def main():
     }
     repair["icews0515_transfer"] = tr
 
+    # ---- F: repairing the two codebook defects ---------------------------
+    f_rows = repair["variants"].get("F") or {}
+    if f_rows.get("mean_emerging") is not None:
+        repair["codebook_repair"] = {
+            "note": ("PATCH 16: dead-code revival plus the codeword-as-prototype indexing "
+                     "fix. Mechanical success, performance failure: the degenerate codebook "
+                     "was load-bearing."),
+            "mean_emerging": f_rows["mean_emerging"],
+            "mean_all_query": f_rows["mean_all_query"],
+            "delta_emerging": f_rows["mean_delta_emerging"],
+            "delta_all_query": f_rows["mean_delta_all_query"],
+            "per_seed": f_rows["per_seed"],
+            "codebook_perplexity_released": 1.0437,
+            "codebook_perplexity_repaired_min": 18.31,
+            "codebook_perplexity_repaired_max": 25.87,
+            "codewords_alive": 50,
+        }
+        # attribution: revival alone (Frev) vs revival + indexing fix (F), seed 42
+        frev = (repair["variants"].get("Frev") or {}).get("per_seed", {}).get("42")
+        f42 = f_rows["per_seed"]["42"]
+        if frev:
+            repair["codebook_repair"]["attribution_seed42"] = {
+                "baseline_emerging": f42["baseline_emerging"],
+                "baseline_all_query": f42["baseline_all_query"],
+                "revival_only_emerging": frev["emerging"],
+                "revival_only_all_query": frev["all_query"],
+                "revival_plus_index_fix_emerging": f42["emerging"],
+                "revival_plus_index_fix_all_query": f42["all_query"],
+                "revival_only_delta_emerging": frev["delta_emerging"],
+                "revival_only_delta_all_query": frev["delta_all_query"],
+                "index_fix_adds_delta_emerging": r4(f42["emerging"] - frev["emerging"]),
+                "index_fix_adds_delta_all_query": r4(f42["all_query"] - frev["all_query"]),
+                "note": ("The correct indexing (codeword as prototype) is the more damaging of "
+                         "the two. Reading: with the defect, the drift MLP is conditioned on the "
+                         "embedding of entity k, i.e. 50 fixed rows reused as a per-type "
+                         "embedding table; replacing them with quantised centroids makes the "
+                         "second input redundant with the first."),
+            }
+
     path = HERE / "experiments.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["repair"] = repair
@@ -290,3 +329,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

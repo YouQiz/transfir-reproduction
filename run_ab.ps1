@@ -13,7 +13,7 @@
 # Usage:  run_ab.ps1 -Variant A -Seeds 42
 #         run_ab.ps1 -Variant B -Seeds 42,1,2
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('A', 'A2', 'B', 'Btrunc')][string]$Variant,
+    [Parameter(Mandatory = $true)][ValidateSet('A', 'A2', 'B', 'Btrunc', 'F', 'Frev')][string]$Variant,
     [string]$Seeds = '42',
     [int]$Epochs = 200
 )
@@ -30,6 +30,8 @@ Remove-Item Env:TRANSFIR_BIAS_TRAIN -ErrorAction SilentlyContinue
 Remove-Item Env:TRANSFIR_BIAS_PRIOR -ErrorAction SilentlyContinue
 Remove-Item Env:TRANSFIR_COLD_MASK -ErrorAction SilentlyContinue
 Remove-Item Env:TRANSFIR_COLD_MODE -ErrorAction SilentlyContinue
+Remove-Item Env:TRANSFIR_VQ_RESTART -ErrorAction SilentlyContinue
+Remove-Item Env:TRANSFIR_ONTO_CODEBOOK -ErrorAction SilentlyContinue
 if ($Variant -eq 'A') {
     # A as originally specified: EMA self-reference. Measured to diverge (see log 26).
     $env:TRANSFIR_BIAS_TRAIN = '1'
@@ -44,6 +46,14 @@ if ($Variant -eq 'A') {
     $env:TRANSFIR_COLD_MASK = '1'
     $env:TRANSFIR_COLD_MODE = 'trunc'
     $env:TRANSFIR_COLD_P    = '0.15'
+} elseif ($Variant -eq 'F') {
+    # F: both defects found by the mechanism probe -- dead-code revival (PATCH 16) and
+    # the codeword-as-prototype indexing fix (PATCH 16b).
+    $env:TRANSFIR_VQ_RESTART    = '1'
+    $env:TRANSFIR_ONTO_CODEBOOK = '1'
+} elseif ($Variant -eq 'Frev') {
+    # Frev: revival only, indexing defect still present -> attribution control for F.
+    $env:TRANSFIR_VQ_RESTART = '1'
 } else {
     $env:TRANSFIR_COLD_MASK = '1'
     $env:TRANSFIR_COLD_P    = '0.15'

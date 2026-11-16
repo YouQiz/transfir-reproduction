@@ -1202,6 +1202,68 @@
         "mean_delta_emerging": 0.0062,
         "mean_delta_all_query": 0.0156,
         "sd_delta_emerging": 0.0012
+      },
+      "F": {
+        "seeds": [
+          1,
+          2,
+          42
+        ],
+        "per_seed": {
+          "42": {
+            "emerging": 0.1399,
+            "adjusted_emerging": 0.1399,
+            "all_query": 0.3121,
+            "baseline_emerging": 0.1605,
+            "baseline_all_query": 0.3466,
+            "delta_emerging": -0.0206,
+            "delta_all_query": -0.0345
+          },
+          "1": {
+            "emerging": 0.1332,
+            "adjusted_emerging": 0.1332,
+            "all_query": 0.3217,
+            "baseline_emerging": 0.1598,
+            "baseline_all_query": 0.3321,
+            "delta_emerging": -0.0267,
+            "delta_all_query": -0.0105
+          },
+          "2": {
+            "emerging": 0.1414,
+            "adjusted_emerging": 0.1414,
+            "all_query": 0.3246,
+            "baseline_emerging": 0.163,
+            "baseline_all_query": 0.3421,
+            "delta_emerging": -0.0215,
+            "delta_all_query": -0.0175
+          }
+        },
+        "mean_emerging": 0.1382,
+        "mean_all_query": 0.3195,
+        "mean_delta_emerging": -0.0229,
+        "mean_delta_all_query": -0.0208,
+        "sd_delta_emerging": 0.0033
+      },
+      "Frev": {
+        "seeds": [
+          42
+        ],
+        "per_seed": {
+          "42": {
+            "emerging": 0.1476,
+            "adjusted_emerging": 0.1476,
+            "all_query": 0.3496,
+            "baseline_emerging": 0.1605,
+            "baseline_all_query": 0.3466,
+            "delta_emerging": -0.0129,
+            "delta_all_query": 0.003
+          }
+        },
+        "mean_emerging": 0.1476,
+        "mean_all_query": 0.3496,
+        "mean_delta_emerging": -0.0129,
+        "mean_delta_all_query": 0.003,
+        "sd_delta_emerging": null
       }
     },
     "B_plus_calibration": {
@@ -1457,6 +1519,59 @@
         "B_cal_emerging": 0.2152,
         "released_delta_emerging": 0.0083,
         "B_delta_emerging": 0.0
+      }
+    },
+    "codebook_repair": {
+      "note": "PATCH 16: dead-code revival plus the codeword-as-prototype indexing fix. Mechanical success, performance failure: the degenerate codebook was load-bearing.",
+      "mean_emerging": 0.1382,
+      "mean_all_query": 0.3195,
+      "delta_emerging": -0.0229,
+      "delta_all_query": -0.0208,
+      "per_seed": {
+        "42": {
+          "emerging": 0.1399,
+          "adjusted_emerging": 0.1399,
+          "all_query": 0.3121,
+          "baseline_emerging": 0.1605,
+          "baseline_all_query": 0.3466,
+          "delta_emerging": -0.0206,
+          "delta_all_query": -0.0345
+        },
+        "1": {
+          "emerging": 0.1332,
+          "adjusted_emerging": 0.1332,
+          "all_query": 0.3217,
+          "baseline_emerging": 0.1598,
+          "baseline_all_query": 0.3321,
+          "delta_emerging": -0.0267,
+          "delta_all_query": -0.0105
+        },
+        "2": {
+          "emerging": 0.1414,
+          "adjusted_emerging": 0.1414,
+          "all_query": 0.3246,
+          "baseline_emerging": 0.163,
+          "baseline_all_query": 0.3421,
+          "delta_emerging": -0.0215,
+          "delta_all_query": -0.0175
+        }
+      },
+      "codebook_perplexity_released": 1.0437,
+      "codebook_perplexity_repaired_min": 18.31,
+      "codebook_perplexity_repaired_max": 25.87,
+      "codewords_alive": 50,
+      "attribution_seed42": {
+        "baseline_emerging": 0.1605,
+        "baseline_all_query": 0.3466,
+        "revival_only_emerging": 0.1476,
+        "revival_only_all_query": 0.3496,
+        "revival_plus_index_fix_emerging": 0.1399,
+        "revival_plus_index_fix_all_query": 0.3121,
+        "revival_only_delta_emerging": -0.0129,
+        "revival_only_delta_all_query": 0.003,
+        "index_fix_adds_delta_emerging": -0.0077,
+        "index_fix_adds_delta_all_query": -0.0375,
+        "note": "The correct indexing (codeword as prototype) is the more damaging of the two. Reading: with the defect, the drift MLP is conditioned on the embedding of entity k, i.e. 50 fixed rows reused as a per-type embedding table; replacing them with quantised centroids makes the second input redundant with the first."
       }
     }
   }

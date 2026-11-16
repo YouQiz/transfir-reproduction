@@ -97,7 +97,11 @@ so we report the effect as a training-time information-reduction regulariser rat
 cold-start simulation we initially proposed. On ICEWS05-15 the full-ranking gain replicates
 ($+0.0193$) and the emerging gain does not ($+0.0042$), and there the validation-fitted calibration
 on the \emph{released} model beats the retrained one on the emerging metric: the repair is a
-full-ranking improvement, not an emerging-subset fix that transfers.
+full-ranking improvement, not an emerging-subset fix that transfers. Probing the mechanism further
+turned up two genuine defects --- the pseudo-type codebook collapses onto a single codeword
+($0.9951$ of entities, perplexity $1.0437$) and the drift MLP is indexed with codeword ids into the
+entity table --- and repairing both makes the model \emph{worse} ($-0.0229$ emerging, $-0.0208$ full
+ranking): the collapse was load-bearing.
 
 \end{abstract}
 
@@ -732,8 +736,35 @@ implementation rather than as performance claims. The ``pseudo-type'' input of t
 constant. And a separate indexing defect feeds that MLP the wrong quantity:
 \texttt{static\_entity\_embedding[pseudo\_onto\_idx]} uses codeword ids ($0$--$49$) to index the
 7{,}128-row \emph{entity} table, so the MLP is conditioned on the embedding of entity number $k$, not
-on the prototype of type $k$. We have not retrained with either repair and therefore make no claim
-about what fixing them is worth.
+on the prototype of type $k$.
+
+\textbf{We then repaired both defects and retrained, and the model got worse.} Dead-code revival plus
+the codeword-as-prototype fix, both behind flags with everything else unchanged, lowers emerging MRR
+from $0.1611$ to $0.1382$ ($-0.0229$ over three seeds, $3.9$ times the three-versus-three floor) and
+the full ranking from $0.3403$ to $0.3195$ ($-0.0208$). The repair works mechanically --- codeword
+perplexity rises from $1.0437$ to between $18.31$ and $25.87$ with all 50 codewords alive --- so this
+is not a failed implementation but a real regression.
+
+The most likely reading is that the collapse was \emph{load-bearing}. The drift vector is a mean over
+the query embeddings assigned to a codeword, so its estimate improves with the number of queries per
+codeword. Collapsing everything onto one codeword maximises that sample and turns the drift into a
+single low-variance shared term; 50 live codewords divide the same queries by 50 and replace one
+stable shared shift with 50 noisy ones. On this reading the ``pseudo-type'' machinery is not a type
+model at all but a low-rank bias the model happens to need --- which is exactly the picture the
+calibration result above paints, where a per-entity constant offset alone is worth $+0.0187$ on the
+emerging subset. We report this as the third negative result of the paper, and as a warning: a defect
+that is visible in the code is not automatically a defect that costs accuracy.
+
+Abbreviated attribution, seed 42, isolates which of the two repairs does the damage. Revival alone
+gives $0.1476$ on emerging ($-0.0129$ against the $0.1605$ baseline) and $0.3496$ on the full ranking
+($+0.0030$, i.e.\ nothing). Adding the indexing fix takes emerging to $0.1399$ ($-0.0077$ further) and
+the full ranking to $0.3121$ ($-0.0375$ further). \textbf{The semantically correct change is the
+destructive one.} Our reading is that the defect accidentally implements a per-type embedding table:
+with codeword $k$ the MLP is conditioned on the embedding of entity $k$, i.e.\ on 50 fixed rows that
+training can shape into type embeddings. Replacing those rows with quantised centroids makes the
+second input nearly redundant with the first, and the MLP loses the information it was using. We
+state this as a hypothesis, not a demonstrated mechanism: it fits the observation that the degenerate
+codebook behaves like a low-rank shared bias, but it is not isolated.
 
 \begin{table}[htbp]
 \centering
