@@ -1,0 +1,52 @@
+{
+  "s42rep1_text": {
+    "emerging": 0.16381102800369263,
+    "all": 0.27682748436927795,
+    "ties": {
+      "mean_ties_at_true_score": 2503.022705078125,
+      "share_with_any_tie": 0.3596328794956207,
+      "mrr_pessimistic": 0.24202358722686768,
+      "mrr_optimistic": 0.27682748436927795
+    }
+  },
+  "s42rep1_chain": {
+    "emerging": 0.07019175589084625,
+    "all": 0.09409109503030777,
+    "ties": {
+      "mean_ties_at_true_score": 0.0008916084188967943,
+      "share_with_any_tie": 0.0008916084188967943,
+      "mrr_pessimistic": 0.09409109503030777,
+      "mrr_optimistic": 0.09409109503030777
+    }
+  },
+  "s42rep1_both": {
+    "emerging": 0.25051963329315186,
+    "all": 0.1914888322353363,
+    "ties": {
+      "mean_ties_at_true_score": 2507.3515625,
+      "share_with_any_tie": 0.7536888122558594,
+      "mrr_pessimistic": 0.05282285436987877,
+      "mrr_optimistic": 0.1914888322353363
+    }
+  },
+  "s3_text": {
+    "emerging": 0.13970834016799927,
+    "all": 0.24141539633274078,
+    "ties": {
+      "mean_ties_at_true_score": 2503.022705078125,
+      "share_with_any_tie": 0.3596328794956207,
+      "mrr_pessimistic": 0.23583222925662994,
+      "mrr_optimistic": 0.24141539633274078
+    }
+  },
+  "s4_text": {
+    "emerging": 0.12771818041801453,
+    "all": 0.23152974247932434,
+    "ties": {
+      "mean_ties_at_true_score": 2503.022705078125,
+      "share_with_any_tie": 0.3596503436565399,
+      "mrr_pessimistic": 0.22429773211479187,
+      "mrr_optimistic": 0.23152974247932434
+    }
+  }
+}

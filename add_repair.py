@@ -183,6 +183,91 @@ def main():
     }
     repair["buckets_full_query"] = buckets
 
+    # ---- mechanism probe (PATCH 14) --------------------------------------
+    mech = {
+        "note": (
+            "Why does blanking 15% of the training chains also help warm queries? "
+            "mech_probe.py instruments MyModel.forward and records codeword usage and the "
+            "drift correction. If the codebook were carrying more of the gradient under B, "
+            "codeword perplexity and the drift/static ratio would both rise. They do not."
+        ),
+        "per_model": {},
+    }
+    for tag in ("baseline", "B", "Btrunc"):
+        p = ROOT / f"mech_{tag}.json"
+        if not p.exists():
+            continue
+        d = json.loads(p.read_text(encoding="utf-8"))
+        mech["per_model"][tag] = {
+            "entity_perplexity": r4(d["entity_level"]["perplexity"]),
+            "entity_max_share": r4(d["entity_level"]["max_share"]),
+            "query_perplexity": r4(d["query_level"]["perplexity"]),
+            "query_max_share": r4(d["query_level"]["max_share"]),
+            "query_types_per_batch": r4(d["query_types_per_batch_mean"]),
+            "drift_over_static": r4(d["drift_over_static"]),
+            "drift_over_static_max": r4(d["drift_max_over_static"]),
+        }
+    p = ROOT / "mech_verify.json"
+    if p.exists():
+        mech["codebook_verification"] = json.loads(p.read_text(encoding="utf-8"))
+        mech["verdict"] = ("rejected: B does not increase codeword usage; the codebook is "
+                           "degenerate in all three models")
+    repair["mechanism_probe"] = mech
+
+    # ---- ablations and their tie counts (PATCH 15) -----------------------
+    abl = {"note": ("Zeroing the frozen entity table makes candidate scores collide. The "
+                    "un-ablated model has no ties at all, so every headline number in this "
+                    "artifact is unaffected; the ablation itself is not, and is reported "
+                    "under both ranking conventions."),
+           "runs": {}}
+    for tag in ("s42rep1_none", "s42rep1_text", "s42rep1_chain", "s42rep1_both",
+                "s3_text", "s4_text"):
+        p = ROOT / f"eval_abl_{tag}.json"
+        if not p.exists():
+            continue
+        js = json.loads(p.read_text(encoding="utf-8"))
+        pr = js["protocols"]["none"]
+        t = js.get("ties", {})
+        abl["runs"][tag] = {
+            "all_optimistic": r4(pr["all"]["MRR"]),
+            "all_pessimistic": r4(t.get("mrr_pessimistic")),
+            "emerging": r4(pr["emerging"]["MRR"]),
+            "mean_ties": r4(t.get("mean_ties_at_true_score")),
+            "share_with_ties": r4(t.get("share_with_any_tie")),
+        }
+    if "s42rep1_none" in abl["runs"]:
+        b = abl["runs"]["s42rep1_none"]
+        for k in ("s42rep1_text", "s42rep1_chain"):
+            if k in abl["runs"]:
+                r = abl["runs"][k]
+                abl["runs"][k]["cost_all_optimistic"] = r4(b["all_optimistic"] - r["all_optimistic"])
+                abl["runs"][k]["cost_all_pessimistic"] = r4(b["all_pessimistic"] - r["all_pessimistic"])
+                abl["runs"][k]["delta_emerging"] = r4(r["emerging"] - b["emerging"])
+    repair["ablation_ties"] = abl
+
+    # ---- ICEWS05-15 transfer (single seed) --------------------------------
+    tr = {
+        "note": ("Does the repair survive a change of dataset? One seed on ICEWS05-15, the "
+                 "dataset where the reproduction succeeds. The full-ranking gain transfers, "
+                 "the emerging gain does not, and the validation-fitted calibration selects "
+                 "alpha=0 on B, so B+calibration is B."),
+        "baseline_seed42_main_evaluator": {"emerging": 0.2125, "all_query": 0.4395},
+        "B_seed42_main_evaluator": {"emerging": 0.2167, "all_query": 0.4588},
+        "delta": {"emerging": 0.0042, "all_query": 0.0193},
+        "seed_matched_single_vs_single_floor": 0.0103,
+        "calibration": {
+            "released_alpha": 0.25,
+            "B_alpha": 0.0,
+            "released_raw_emerging": 0.2120,
+            "released_cal_emerging": 0.2203,
+            "B_raw_emerging": 0.2152,
+            "B_cal_emerging": 0.2152,
+            "released_delta_emerging": 0.0083,
+            "B_delta_emerging": 0.0,
+        },
+    }
+    repair["icews0515_transfer"] = tr
+
     path = HERE / "experiments.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["repair"] = repair

@@ -1327,6 +1327,137 @@
       "other_buckets_run_sd_min": 0.0073,
       "other_buckets_run_sd_max": 0.0163,
       "only_bucket0_clearly_exceeds_its_own_noise": true
+    },
+    "mechanism_probe": {
+      "note": "Why does blanking 15% of the training chains also help warm queries? mech_probe.py instruments MyModel.forward and records codeword usage and the drift correction. If the codebook were carrying more of the gradient under B, codeword perplexity and the drift/static ratio would both rise. They do not.",
+      "per_model": {
+        "baseline": {
+          "entity_perplexity": 1.0578,
+          "entity_max_share": 0.9939,
+          "query_perplexity": 4.5672,
+          "query_max_share": 0.6972,
+          "query_types_per_batch": 16.3333,
+          "drift_over_static": 1.2314,
+          "drift_over_static_max": 4.2762
+        },
+        "B": {
+          "entity_perplexity": 1.0412,
+          "entity_max_share": 0.9957,
+          "query_perplexity": 3.5908,
+          "query_max_share": 0.7662,
+          "query_types_per_batch": 14.8333,
+          "drift_over_static": 1.2715,
+          "drift_over_static_max": 2.5856
+        },
+        "Btrunc": {
+          "entity_perplexity": 1.1128,
+          "entity_max_share": 0.987,
+          "query_perplexity": 4.8087,
+          "query_max_share": 0.6923,
+          "query_types_per_batch": 16.6667,
+          "drift_over_static": 1.2469,
+          "drift_over_static_max": 2.7649
+        }
+      },
+      "codebook_verification": {
+        "checkpoint": "model_ICEWS14_s30_L30_d768_l3_c50_seed_42.pth",
+        "n_entities": 7128,
+        "codes_total": 50,
+        "codes_used": 17,
+        "max_share": 0.9950897867564534,
+        "max_share_code": 18,
+        "top5_shares": [
+          0.9951,
+          0.0015,
+          0.0006,
+          0.0004,
+          0.0003
+        ],
+        "entropy_normalised": 0.010925748330915912,
+        "perplexity": 1.0436683627786516,
+        "entity_embedding_is_parameter": false,
+        "entity_embedding_in_state_dict": false
+      },
+      "verdict": "rejected: B does not increase codeword usage; the codebook is degenerate in all three models"
+    },
+    "ablation_ties": {
+      "note": "Zeroing the frozen entity table makes candidate scores collide. The un-ablated model has no ties at all, so every headline number in this artifact is unaffected; the ablation itself is not, and is reported under both ranking conventions.",
+      "runs": {
+        "s42rep1_none": {
+          "all_optimistic": 0.338,
+          "all_pessimistic": 0.338,
+          "emerging": 0.1611,
+          "mean_ties": 0.0002,
+          "share_with_ties": 0.0002
+        },
+        "s42rep1_text": {
+          "all_optimistic": 0.2768,
+          "all_pessimistic": 0.242,
+          "emerging": 0.1638,
+          "mean_ties": 2503.0227,
+          "share_with_ties": 0.3596,
+          "cost_all_optimistic": 0.0612,
+          "cost_all_pessimistic": 0.096,
+          "delta_emerging": 0.0027
+        },
+        "s42rep1_chain": {
+          "all_optimistic": 0.0941,
+          "all_pessimistic": 0.0941,
+          "emerging": 0.0702,
+          "mean_ties": 0.0009,
+          "share_with_ties": 0.0009,
+          "cost_all_optimistic": 0.2439,
+          "cost_all_pessimistic": 0.2439,
+          "delta_emerging": -0.0909
+        },
+        "s42rep1_both": {
+          "all_optimistic": 0.1915,
+          "all_pessimistic": 0.0528,
+          "emerging": 0.2505,
+          "mean_ties": 2507.3516,
+          "share_with_ties": 0.7537
+        },
+        "s3_text": {
+          "all_optimistic": 0.2414,
+          "all_pessimistic": 0.2358,
+          "emerging": 0.1397,
+          "mean_ties": 2503.0227,
+          "share_with_ties": 0.3596
+        },
+        "s4_text": {
+          "all_optimistic": 0.2315,
+          "all_pessimistic": 0.2243,
+          "emerging": 0.1277,
+          "mean_ties": 2503.0227,
+          "share_with_ties": 0.3597
+        }
+      }
+    },
+    "icews0515_transfer": {
+      "note": "Does the repair survive a change of dataset? One seed on ICEWS05-15, the dataset where the reproduction succeeds. The full-ranking gain transfers, the emerging gain does not, and the validation-fitted calibration selects alpha=0 on B, so B+calibration is B.",
+      "baseline_seed42_main_evaluator": {
+        "emerging": 0.2125,
+        "all_query": 0.4395
+      },
+      "B_seed42_main_evaluator": {
+        "emerging": 0.2167,
+        "all_query": 0.4588
+      },
+      "delta": {
+        "emerging": 0.0042,
+        "all_query": 0.0193
+      },
+      "seed_matched_single_vs_single_floor": 0.0103,
+      "calibration": {
+        "released_alpha": 0.25,
+        "B_alpha": 0.0,
+        "released_raw_emerging": 0.212,
+        "released_cal_emerging": 0.2203,
+        "B_raw_emerging": 0.2152,
+        "B_cal_emerging": 0.2152,
+        "released_delta_emerging": 0.0083,
+        "B_delta_emerging": 0.0
+      }
     }
   }
 }

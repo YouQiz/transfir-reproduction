@@ -1,0 +1,30 @@
+{
+  "tag": "Btrunc",
+  "checkpoint": "model_ICEWS14_s30_L30_d768_l3_c50_seed_42.pth",
+  "dataset": "ICEWS14",
+  "num_code": 50,
+  "n_batches": 6,
+  "n_queries": 1420,
+  "entity_level": {
+    "codes_used": 41,
+    "codes_total": 50,
+    "entropy_nats": 0.10685791930366002,
+    "entropy_normalised": 0.027315258411156788,
+    "max_share": 0.9870463898241676,
+    "perplexity": 1.1127761392382964
+  },
+  "query_level": {
+    "codes_used": 35,
+    "codes_total": 50,
+    "entropy_nats": 1.57043345467,
+    "entropy_normalised": 0.40143768390189366,
+    "max_share": 0.6922535211267605,
+    "perplexity": 4.808732109490689
+  },
+  "query_types_per_batch_mean": 16.666666666666668,
+  "drift_norm_mean": 35.488155682881676,
+  "static_norm_mean": 28.46095911661784,
+  "drift_over_static": 1.2469065268485904,
+  "drift_max_over_static": 2.76493010712022,
+  "query_norm_mean": 45.16182518005371
+}

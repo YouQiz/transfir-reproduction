@@ -1,0 +1,30 @@
+{
+  "tag": "B",
+  "checkpoint": "model_ICEWS14_s30_L30_d768_l3_c50_seed_42.pth",
+  "dataset": "ICEWS14",
+  "num_code": 50,
+  "n_batches": 6,
+  "n_queries": 1420,
+  "entity_level": {
+    "codes_used": 37,
+    "codes_total": 50,
+    "entropy_nats": 0.04041077450121164,
+    "entropy_normalised": 0.0103298918347718,
+    "max_share": 0.9957444818555929,
+    "perplexity": 1.0412384005420001
+  },
+  "query_level": {
+    "codes_used": 35,
+    "codes_total": 50,
+    "entropy_nats": 1.2783656110155293,
+    "entropy_normalised": 0.3267786537149007,
+    "max_share": 0.7661971830985915,
+    "perplexity": 3.5907662183259266
+  },
+  "query_types_per_batch_mean": 14.833333333333334,
+  "drift_norm_mean": 36.244654973347984,
+  "static_norm_mean": 28.50478712717692,
+  "drift_over_static": 1.2715287018857175,
+  "drift_max_over_static": 2.5855665592080372,
+  "query_norm_mean": 43.27057139078776
+}

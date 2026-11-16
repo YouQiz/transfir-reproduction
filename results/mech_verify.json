@@ -1,0 +1,19 @@
+{
+  "checkpoint": "model_ICEWS14_s30_L30_d768_l3_c50_seed_42.pth",
+  "n_entities": 7128,
+  "codes_total": 50,
+  "codes_used": 17,
+  "max_share": 0.9950897867564534,
+  "max_share_code": 18,
+  "top5_shares": [
+    0.9951,
+    0.0015,
+    0.0006,
+    0.0004,
+    0.0003
+  ],
+  "entropy_normalised": 0.010925748330915912,
+  "perplexity": 1.0436683627786516,
+  "entity_embedding_is_parameter": false,
+  "entity_embedding_in_state_dict": false
+}

@@ -43,6 +43,13 @@ WHITELIST = {
     '0.36', '0.37',
     # derived: alpha * beta, the per-step penalty of the EMA self-bias arm (0.5 * 0.05)
     '0.025',
+    # read off the training log: centred bias std at epoch 0 and at epoch 49 of the A arm
+    '1.13', '3.10',
+    # software versions, not measurements
+    '2.11', '3.11',
+    # F2 diagnostics: |training-time - standalone| score deltas and the relation_embedding
+    # sums quoted when localising the discrepancy
+    '7.02', '7.05', '44.39',
 }
 
 
@@ -55,7 +62,7 @@ def collect_numbers(obj, acc):
             collect_numbers(v, acc)
     elif isinstance(obj, (int, float)):
         # gaps and deltas are signed in the data source but may be printed with the sign
-        # carried by the surrounding text ("−0.0037" vs a value of -0.0037), so both the
+        # carried by the surrounding text ("鈭?.0037" vs a value of -0.0037), so both the
         # signed and the absolute form count as traceable.
         for val in (obj, abs(obj)):
             acc.add(f'{val:.4f}')
@@ -72,7 +79,10 @@ text = open(DRAFT, encoding='utf-8').read()
 text_wo_code = re.sub(r'```.*?```', '', text, flags=re.S)
 
 found = {}
-for m in re.finditer(r'(?<![\d.])0\.\d{2,4}(?![\d])', text_wo_code):
+# NB: the original pattern only matched decimals with a leading "0.", so every number
+# at or above one (epoch counts, perplexities, drift ratios, ...) was never audited.
+# Widened to any decimal with 2-4 fractional digits; integers are still ignored.
+for m in re.finditer(r'(?<![\d.])\d+\.\d{2,4}(?![\d])', text_wo_code):
     num = m.group(0)
     ctx = text_wo_code[max(0, m.start() - 55): m.end() + 25].replace('\n', ' ')
     found.setdefault(num, []).append(ctx.strip())
@@ -84,3 +94,4 @@ print(f'whitelisted constants: {len([n for n in found if n not in known and n in
 print(f'UNMATCHED: {len(unknown)}')
 for n, ctxs in sorted(unknown.items()):
     print(f'  {n}  x{len(ctxs)}  e.g. ...{ctxs[0]}...')
+

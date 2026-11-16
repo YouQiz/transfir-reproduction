@@ -94,7 +94,10 @@ combined with inference-time calibration it reaches $\mathbf{0.1846}$ emerging a
 $\mathbf{0.3634}$ overall. A truncation control that removes chain information \emph{without}
 reproducing the test-time input distribution recovers most of both gains ($+0.0062$ and $+0.0156$),
 so we report the effect as a training-time information-reduction regulariser rather than as the
-cold-start simulation we initially proposed.
+cold-start simulation we initially proposed. On ICEWS05-15 the full-ranking gain replicates
+($+0.0193$) and the emerging gain does not ($+0.0042$), and there the validation-fitted calibration
+on the \emph{released} model beats the retrained one on the emerging metric: the repair is a
+full-ranking improvement, not an emerging-subset fix that transfers.
 
 \end{abstract}
 
@@ -696,11 +699,41 @@ fact the more \emph{stable} arm (sd $0.0012$ against $0.0068$ across seeds; the 
 the two arms overlap on both axes).
 Most of the benefit is therefore bought by reducing chain information during training, not by
 reproducing the test-time input distribution: we have to withdraw the cold-start reading. We keep
-blanking as the reported variant only because it is the larger point estimate on both axes, and we
-label the mechanism as an open question rather than a result. Our best causal guess is that the empty-chain path forces the pseudo-type codebook and the
-text-only branch to carry gradient, and the codebook feeds the drift term that every \emph{candidate}
-entity's embedding passes through, which would lift warm queries as well; we have not isolated it,
-and we do not claim it.
+blanking as the reported variant only because it is the larger point estimate on both axes.
+
+\textbf{We then probed the mechanism instead of guessing at it, and the probe rejected our own
+explanation.} Instrumenting the forward pass records three quantities that would all have to move
+for the codebook story to hold: the perplexity of the codeword distribution over entities, the number
+of distinct codewords the query entities land on, and the ratio of the drift correction's norm to the
+static embedding it is added to. Across the released model, B and Btrunc, query-level codeword
+perplexity goes $4.5672 \to 3.5908 \to 4.8087$, distinct query types per timestep
+$16.3333 \to 14.8333 \to 16.6667$, and the drift-to-static ratio $1.2314 \to 1.2715 \to 1.2469$:
+B makes the codebook work \emph{less}, not more, and the other two quantities do not move. Whatever
+blanking does, it does not do it through the codebook.
+
+Two ablations on the same checkpoint say where the signal does live, and the answer is uncomfortable
+for the paper's premise. Zeroing the frozen entity table --- the only route by which an entity's
+\emph{name} enters the model --- costs $0.0612$ all-query MRR under the optimistic ranking convention
+and $0.0960$ under the pessimistic one, so the text channel is a real contributor. But it changes the
+emerging subset by $+0.0027$: \textbf{the name channel is worth nothing on exactly the queries this
+paper is about.} For an entity that never appeared in training its text embedding is an untrained
+BERT vector of its surface form, and the encoder has learned not to rely on it; the interaction chain
+is what carries the signal there, and zeroing that costs $0.2439$. We report this as a measurement,
+not as a criticism: it does mean that any repair aimed at the emerging regime should target the chain
+and the codebook, not the name embedding.
+
+The probe did surface something we were not looking for. The codebook is \emph{degenerate} on
+ICEWS14: $0.9951$ of the 7{,}128 entities quantise to a single codeword, the distribution's
+perplexity is $1.0437$, and only 17 of the 50 codewords receive any entity at all. This is the
+textbook dead-code collapse, and training does not repair it: the model uses a plain
+nearest-neighbour codebook with no EMA update and no restart, although the same file defines an
+unused EMA variant. Two consequences follow, and we state them as defects of the released
+implementation rather than as performance claims. The ``pseudo-type'' input of the drift MLP is a
+constant. And a separate indexing defect feeds that MLP the wrong quantity:
+\texttt{static\_entity\_embedding[pseudo\_onto\_idx]} uses codeword ids ($0$--$49$) to index the
+7{,}128-row \emph{entity} table, so the MLP is conditioned on the embedding of entity number $k$, not
+on the prototype of type $k$. We have not retrained with either repair and therefore make no claim
+about what fixing them is worth.
 
 \begin{table}[htbp]
 \centering
@@ -724,6 +757,24 @@ bucket-level run-to-run noise ($0.0029$; the other buckets carry 0.007--0.016). 
 ``no bucket regresses'', not ``every bucket improves significantly''.}
 \label{tab:buckets}
 \end{table}
+
+\subsection{Does it transfer?}
+
+One seed on ICEWS05-15 --- the dataset on which the reproduction succeeds --- asks whether any of this
+survives a change of dataset, and the answer separates the two claims cleanly. B moves the full
+ranking from $0.4395$ to $0.4588$ ($+0.0193$, seed-matched) and the emerging subset from $0.2125$ to
+$0.2167$ ($+0.0042$, inside the $0.0103$ single-versus-single floor). So the full-ranking gain
+replicates and the emerging gain does not.
+
+The calibration then settles the mechanism question for us. On the released model it selects
+$\alpha=0.25$ and buys $+0.0083$ emerging MRR; on B it selects \textbf{$\alpha=0.00$}, i.e.\ it finds
+nothing left to remove and B$+$calibration is B. On this dataset the retrained model has already
+absorbed the bias that the correction exploits. That makes the two methods trade places: on the
+emerging subset the calibrated released model leads ($+0.0083$ against B's $+0.0042$), while on the
+full ranking B leads by $+0.0193$. \textbf{The repair is a full-ranking improvement that replicates,
+not an emerging-subset fix that transfers}, and anyone whose metric is the emerging subset alone
+should prefer the free validation-fitted calibration on the released checkpoint --- on ICEWS05-15 it
+is the better of the two.
 
 \subsection{What this establishes}
 
@@ -868,9 +919,14 @@ else the code does.
       at all. It is not on the active path (\code{filter\_score}, using \code{-1e7}, is), but it is
       the helper a reader is most likely to copy.
 \item \textbf{No tie handling} (24 / 26). Only TGB and STKET average optimistic and pessimistic
-      ranks. For a well-trained model ties are rare, but we measured a tenfold MRR difference between
-      the two conventions on a degenerate model (Section~6), and nothing in these codebases rules
-      that regime out.
+      ranks. On a healthy model this is immaterial --- we measured $0.0002$ tied candidates per query
+      on our own baseline, under which both conventions give $0.3380$ --- but it becomes decisive the
+      moment a candidate representation stops discriminating, which is precisely what an ablation
+      does. Zeroing the frozen entity table leaves a mean of $2503.0227$ candidates tied with the true
+      answer on $0.3596$ of queries, and zeroing both channels moves all-query MRR from $0.0528$
+      (pessimistic) to $0.1915$ (optimistic) while making the emerging subset look \emph{better} than
+      the intact model ($0.2505$ against $0.1611$). Ablations in this family should be reported under
+      the pessimistic convention, and nothing in these codebases rules that regime out.
 \item \textbf{Checkpoint does not reproduce its own numbers} (TransFIR, Section~4, F2). Not strictly
       a protocol issue, but the same family: the released artifact cannot regenerate the published
       table.
