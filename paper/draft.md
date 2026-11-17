@@ -55,7 +55,9 @@ so we report the effect as a training-time information-reduction regulariser rat
 cold-start simulation we initially proposed. On ICEWS05-15 it does not reproduce: paired over three
 seeds the emerging subset moves by +0.0030 and the full ranking by +0.0082, both inside the floor
 we pre-registered, so we withdraw an earlier single-seed claim that the full-ranking gain transfers
-and report the repair as an ICEWS14 result. Probing the mechanism further
+and report the repair as an ICEWS14 result. The inference-time correction, in contrast, does transfer:
+on ICEWS05-15 it selects the same strength at all three seeds and ends at or above the retrained model
+for +0.0001 on the full ranking. Probing the mechanism further
 turned up two genuine defects — the pseudo-type codebook collapses onto a single codeword
 (0.9951 of entities, perplexity 1.0437) and the drift MLP is indexed with codeword ids into the
 entity table — and repairing both makes the model *worse* (-0.0229 emerging, -0.0208 full
@@ -675,12 +677,23 @@ measure on ICEWS14.
 
 **The repair is an ICEWS14 result.** It clears neither axis on the second dataset by our own
 floor, and the single-seed claim that the full-ranking gain transfers is withdrawn here rather than
-quietly dropped. The comparison against the free calibration shrinks with it: on the released
-checkpoint the validation-fitted correction selects α=0.25 and buys +0.0083 emerging MRR at
-seed 42 (Section sec:repair), ahead of B's +0.0042 at that seed, and on B it selects
-α=0.00 — the retrained model has already absorbed what the correction removes, so the two are
-not independent gains. We keep that observation as single-seed evidence and make no paired claim
-from it.
+quietly dropped.
+
+The free correction, by contrast, does transfer, and it is where these numbers end up. On the released
+checkpoint it selects α=0.25 independently at all three seeds and buys +0.0083, +0.0089 and
++0.0101 emerging MRR (mean +0.0091, seed sd 0.0009) for +0.0001 on the full ranking. On top of
+B it selects 0.00, 0.25 and 0.50 and buys 0.0000, +0.0073 and +0.0070: the retrained model
+has *not* absorbed what the correction removes, so the α=0.00 we first read at seed 42 was a
+property of that seed, not of B. Within the calibration evaluator the four options read 0.2172
+released, 0.2201 B, 0.2249 B+calibration and 0.2263 released+calibration, and the two
+corrected models are inside noise of each other (+0.0051, -0.0005, -0.0004 per seed; mean
++0.0014).These four absolutes come from the calibration driver's ranker, whose raw
+reference differs from the main evaluator by up to 0.0005 through tie handling; every delta is taken
+within one evaluator.
+
+That ordering is the sharpest thing this section has to say, and it cuts against the repair:
+on the dataset where our reproduction succeeds, a free validation-fitted correction on the
+released checkpoint matches or beats everything we trained, and retraining does not add on top of it.
 
 ### What this establishes
 
@@ -700,7 +713,8 @@ overall, against 0.1611 and 0.3403 for the released configuration we reproduce �
 Both of those statements are about ICEWS14. On ICEWS05-15 the same change clears neither axis
 (Table tab:transfer), so what we claim is a dataset-local improvement with a measured
 mechanism, not a generally transferable one. The distance between those two readings is the most
-useful thing this section reports.
+useful thing this section reports — made sharper by the fact that the inference-time half of the
+composition *does* transfer, where the trained half does not.
 
 We state the negative half as prominently as the positive one. A mechanically motivated story
 ("train on the distribution you are tested on") was measured, controlled, and then withdrawn: the
@@ -870,8 +884,8 @@ at 7,882 of 8,151 MiB and needed about 25 min per epoch, which is not viable on 
 available hardware.
 - The repair is established on one dataset. On ICEWS05-15 three paired seeds put both axes inside
 the floor we pre-registered (Table tab:transfer), so the improvement is reported as
-dataset-local; whether it appears on a third dataset is untested, and the calibration-versus-B
-ordering on ICEWS05-15 rests on one seed.
+dataset-local; whether it appears on a third dataset is untested. The calibration half of the
+composition does transfer, which is the opposite result and is reported as such.
 - The AdaTKG comparison is with a number published by a third party, not with a run we performed.
 We can audit their code and their reported configuration, and we did, but we cannot audit their
 training logs, which they do not release. This is why F1 ends without an explanation rather than

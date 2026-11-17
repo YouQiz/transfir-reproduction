@@ -280,17 +280,55 @@ def main():
             "ci95_emerging": r4(js["ci95_emerging"]),
         }
         tr["floors"] = js["floors"]
-    # single-seed calibration observation, kept as such (no paired claim made)
-    tr["calibration_seed42_only"] = {
-        "released_alpha": 0.25,
-        "B_alpha": 0.0,
-        "released_raw_emerging": 0.2120,
-        "released_cal_emerging": 0.2203,
-        "B_raw_emerging": 0.2152,
-        "B_cal_emerging": 0.2152,
-        "released_delta_emerging": 0.0083,
-        "B_delta_emerging": 0.0,
-    }
+    # ---- calibration on both models, three paired seeds -------------------
+    # Same driver and the same ranker for both models (hubness_calib.py), so the four
+    # absolutes are internally comparable.  They differ from the main evaluator by up
+    # to 0.0005 through tie handling; the deltas do not.
+    cal = {"note": ("Conditional calibration on ICEWS05-15: per-entity bias fitted on the first "
+                    "half of validation, alpha selected on the second half, applied to cold "
+                    "queries only. Run on the released and on the retrained checkpoints of the "
+                    "same three seeds, so the comparison is paired."),
+           "per_seed": {}}
+    for seed in SEEDS:
+        pr = ROOT / f"calib_ic0515_seed{seed}.json"
+        pb = ROOT / f"calib_ic0515_B_seed{seed}.json"
+        if not pb.exists():
+            pb = ROOT / f"calib_0515_B_seed{seed}.json"      # seed-42 file predates the naming
+        if not (pr.exists() and pb.exists()):
+            continue
+        jr = json.loads(pr.read_text(encoding="utf-8"))
+        jb = json.loads(pb.read_text(encoding="utf-8"))
+        rel_raw = jr["variants"]["raw"]["emerging_raw"]["MRR"]
+        rel_cal = jr["variants"]["conditional"]["emerging_raw"]["MRR"]
+        b_raw = jb["variants"]["raw"]["emerging_raw"]["MRR"]
+        b_cal = jb["variants"]["conditional"]["emerging_raw"]["MRR"]
+        rel_all_raw = jr["variants"]["raw"]["all_raw"]["MRR"]
+        rel_all_cal = jr["variants"]["conditional"]["all_raw"]["MRR"]
+        cal["per_seed"][str(seed)] = {
+            "released": {"alpha": jr["alpha"], "raw": r4(rel_raw), "cal": r4(rel_cal),
+                         "delta": r4(rel_cal - rel_raw),
+                         "all_raw": r4(rel_all_raw), "all_cal": r4(rel_all_cal),
+                         "all_delta": r4(rel_all_cal - rel_all_raw)},
+            "B": {"alpha": jb["alpha"], "raw": r4(b_raw), "cal": r4(b_cal),
+                  "delta": r4(b_cal - b_raw)},
+            "released_cal_minus_B_raw": r4(rel_cal - b_raw),
+            "released_cal_minus_B_cal": r4(rel_cal - b_cal),
+        }
+    if cal["per_seed"]:
+        v = list(cal["per_seed"].values())
+        rel_d = [x["released"]["delta"] for x in v]
+        cal["mean"] = {
+            "released_raw": r4(st.mean([x["released"]["raw"] for x in v])),
+            "released_cal": r4(st.mean([x["released"]["cal"] for x in v])),
+            "B_raw": r4(st.mean([x["B"]["raw"] for x in v])),
+            "B_cal": r4(st.mean([x["B"]["cal"] for x in v])),
+            "released_delta": r4(st.mean(rel_d)),
+            "released_delta_sd": r4(st.stdev(rel_d)) if len(rel_d) > 1 else 0.0,
+            "released_all_delta": r4(st.mean([x["released"]["all_delta"] for x in v])),
+            "B_delta": r4(st.mean([x["B"]["delta"] for x in v])),
+            "released_cal_minus_B_cal": r4(st.mean([x["released_cal_minus_B_cal"] for x in v])),
+        }
+    tr["calibration"] = cal
     repair["icews0515_transfer"] = tr
 
     # ---- F: repairing the two codebook defects ---------------------------

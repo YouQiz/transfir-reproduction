@@ -279,9 +279,19 @@ on the full ranking was one seed whose released baseline was the lowest of the t
 0.4798 and 0.4692), and B's own three full-ranking scores spread over 0.022 — more than the effect.
 The repair is therefore reported as an ICEWS14 result, and that single-seed claim is withdrawn.
 
+**The inference-time correction does transfer.** On the released checkpoint the conditional
+calibration selects α = 0.25 at all three ICEWS05-15 seeds and gains +0.0083 / +0.0089 / +0.0101
+emerging MRR (mean +0.0091, seed sd 0.0009) for +0.0001 on the full ranking. On top of B it selects
+0.00 / 0.25 / 0.50 and gains 0.0000 / +0.0073 / +0.0070 — so the α = 0.00 we reported from seed 42
+was a property of that seed, not of the retrained model. Within one evaluator the four options read
+0.2172 released, 0.2201 B, 0.2249 B+calibration, 0.2263 released+calibration: the two corrected
+models are inside noise of each other. On this dataset the free correction matches or beats
+everything we trained, and retraining does not add on top of it.
+
 Scripts: `run_ab.ps1` (variants A/A2/B/Btrunc), `ab_compare.py` (evaluation + paired table),
 `ab_buckets.py` (frequency stratification), `calib_on_b.py` (calibration on top of B),
 `eval_baseline_dump.py`, `eval_ab_0515.py` (the paired ICEWS05-15 transfer table),
+`run_calib_0515.ps1` / `run_calib_0515_b.ps1` (the three-seed calibration runs),
 `release/add_repair.py` (regenerates the `repair` block of
 `experiments.json`). Patches 11, 11b, 12, 12b in `patches/transfir_fixes.patch`.
 

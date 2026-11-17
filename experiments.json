@@ -1569,15 +1569,78 @@
         "one_vs_one": 0.0103,
         "three_vs_three": 0.0059
       },
-      "calibration_seed42_only": {
-        "released_alpha": 0.25,
-        "B_alpha": 0.0,
-        "released_raw_emerging": 0.212,
-        "released_cal_emerging": 0.2203,
-        "B_raw_emerging": 0.2152,
-        "B_cal_emerging": 0.2152,
-        "released_delta_emerging": 0.0083,
-        "B_delta_emerging": 0.0
+      "calibration": {
+        "note": "Conditional calibration on ICEWS05-15: per-entity bias fitted on the first half of validation, alpha selected on the second half, applied to cold queries only. Run on the released and on the retrained checkpoints of the same three seeds, so the comparison is paired.",
+        "per_seed": {
+          "42": {
+            "released": {
+              "alpha": 0.25,
+              "raw": 0.212,
+              "cal": 0.2203,
+              "delta": 0.0083,
+              "all_raw": 0.4393,
+              "all_cal": 0.4394,
+              "all_delta": 0.0001
+            },
+            "B": {
+              "alpha": 0.0,
+              "raw": 0.2152,
+              "cal": 0.2152,
+              "delta": 0.0
+            },
+            "released_cal_minus_B_raw": 0.0051,
+            "released_cal_minus_B_cal": 0.0051
+          },
+          "1": {
+            "released": {
+              "alpha": 0.25,
+              "raw": 0.2203,
+              "cal": 0.2292,
+              "delta": 0.0089,
+              "all_raw": 0.4797,
+              "all_cal": 0.4799,
+              "all_delta": 0.0001
+            },
+            "B": {
+              "alpha": 0.25,
+              "raw": 0.2224,
+              "cal": 0.2297,
+              "delta": 0.0073
+            },
+            "released_cal_minus_B_raw": 0.0068,
+            "released_cal_minus_B_cal": -0.0005
+          },
+          "2": {
+            "released": {
+              "alpha": 0.25,
+              "raw": 0.2194,
+              "cal": 0.2294,
+              "delta": 0.0101,
+              "all_raw": 0.4693,
+              "all_cal": 0.4695,
+              "all_delta": 0.0001
+            },
+            "B": {
+              "alpha": 0.5,
+              "raw": 0.2228,
+              "cal": 0.2298,
+              "delta": 0.007
+            },
+            "released_cal_minus_B_raw": 0.0066,
+            "released_cal_minus_B_cal": -0.0004
+          }
+        },
+        "mean": {
+          "released_raw": 0.2172,
+          "released_cal": 0.2263,
+          "B_raw": 0.2201,
+          "B_cal": 0.2249,
+          "released_delta": 0.0091,
+          "released_delta_sd": 0.0009,
+          "released_all_delta": 0.0001,
+          "B_delta": 0.0048,
+          "released_cal_minus_B_cal": 0.0014
+        }
       }
     },
     "codebook_repair": {
