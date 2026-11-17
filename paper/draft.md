@@ -52,10 +52,10 @@ combined with inference-time calibration it reaches 0.1846 emerging and
 0.3634 overall. A truncation control that removes chain information *without*
 reproducing the test-time input distribution recovers most of both gains (+0.0062 and +0.0156),
 so we report the effect as a training-time information-reduction regulariser rather than as the
-cold-start simulation we initially proposed. On ICEWS05-15 the full-ranking gain replicates
-(+0.0193) and the emerging gain does not (+0.0042), and there the validation-fitted calibration
-on the *released* model beats the retrained one on the emerging metric: the repair is a
-full-ranking improvement, not an emerging-subset fix that transfers. Probing the mechanism further
+cold-start simulation we initially proposed. On ICEWS05-15 it does not reproduce: paired over three
+seeds the emerging subset moves by +0.0030 and the full ranking by +0.0082, both inside the floor
+we pre-registered, so we withdraw an earlier single-seed claim that the full-ranking gain transfers
+and report the repair as an ICEWS14 result. Probing the mechanism further
 turned up two genuine defects — the pseudo-type codebook collapses onto a single codeword
 (0.9951 of entities, perplexity 1.0437) and the drift MLP is indexed with codeword ids into the
 entity table — and repairing both makes the model *worse* (-0.0229 emerging, -0.0208 full
@@ -640,21 +640,47 @@ bucket-level run-to-run noise (0.0029; the other buckets carry 0.007–0.016). T
 
 ### Does it transfer?
 
-One seed on ICEWS05-15 — the dataset on which the reproduction succeeds — asks whether any of this
-survives a change of dataset, and the answer separates the two claims cleanly. B moves the full
-ranking from 0.4395 to 0.4588 (+0.0193, seed-matched) and the emerging subset from 0.2125 to
-0.2167 (+0.0042, inside the 0.0103 single-versus-single floor). So the full-ranking gain
-replicates and the emerging gain does not.
+ICEWS05-15 is the dataset on which the reproduction succeeds, so it is the honest place to ask
+whether any of the repair survives a change of dataset. Table tab:transfer answers with three
+paired seeds, and the single-seed reading we reported first does not survive them. B moves the full
+ranking by +0.0193 at seed 42 but by +0.0008 and +0.0045 at seeds 1 and 2 — a paired mean of
++0.0082 with a 95% interval of ±0.024.
 
-The calibration then settles the mechanism question for us. On the released model it selects
-α=0.25 and buys +0.0083 emerging MRR; on B it selects **α=0.00**, i.e. it finds
-nothing left to remove and B+calibration is B. On this dataset the retrained model has already
-absorbed the bias that the correction exploits. That makes the two methods trade places: on the
-emerging subset the calibrated released model leads (+0.0083 against B's +0.0042), while on the
-full ranking B leads by +0.0193. The repair is a full-ranking improvement that replicates,
-not an emerging-subset fix that transfers, and anyone whose metric is the emerging subset alone
-should prefer the free validation-fitted calibration on the released checkpoint — on ICEWS05-15 it
-is the better of the two.
+|  | released (U) | B | Δ (paired) |
+|---|---|---|---|
+| seed 42 | 0.2125 / 0.4395 | 0.2167 / 0.4588 | +0.0042 / +0.0193 |
+| seed 1 | 0.2199 / 0.4798 | 0.2214 / 0.4807 | +0.0015 / +0.0008 |
+| seed 2 | 0.2193 / 0.4692 | 0.2224 / 0.4737 | +0.0031 / +0.0045 |
+| mean | 0.2172 / 0.4628 | 0.2202 / 0.4710 | +0.0030 / +0.0082 |
+
+*ICEWS05-15, three paired seeds. Each entry is emerging MRR / full-ranking MRR. Both axes
+  stay inside the 0.0059 floor we pre-registered for a three-versus-three comparison: emerging at
+  +0.0030, the full ranking at +0.0082 with a seed standard deviation of 0.0098. Seed 42 also
+  carries the lowest released full-ranking baseline of the three, and B's own three full-ranking
+  scores spread over 0.022, more than the effect being measured.*
+
+<a id="tab:transfer"></a>
+
+Why the effect collapses is visible in the same table. Seed 42 carries the *lowest* released
+full-ranking baseline of the three (0.4395 against 0.4798 and 0.4692), and B's own three
+full-ranking scores spread over 0.022 — more than the effect we are trying to measure. Pairing by
+seed is the only comparison that removes this, and paired, the full-ranking gain is not
+distinguishable from zero.
+
+The emerging subset is the one place where at least the sign is stable: +0.0042, +0.0015,
++0.0031, mean +0.0030 with a seed standard deviation of 0.0013 (paired t = 4.0 on two degrees
+of freedom, p ≈ 0.06). That is below the 0.0059 floor, so we do not claim it either. What we
+can say is that on this dataset the emerging effect, if real, is at most a third of the +0.0090 we
+measure on ICEWS14.
+
+**The repair is an ICEWS14 result.** It clears neither axis on the second dataset by our own
+floor, and the single-seed claim that the full-ranking gain transfers is withdrawn here rather than
+quietly dropped. The comparison against the free calibration shrinks with it: on the released
+checkpoint the validation-fitted correction selects α=0.25 and buys +0.0083 emerging MRR at
+seed 42 (Section sec:repair), ahead of B's +0.0042 at that seed, and on B it selects
+α=0.00 — the retrained model has already absorbed what the correction removes, so the two are
+not independent gains. We keep that observation as single-seed evidence and make no paired claim
+from it.
 
 ### What this establishes
 
@@ -663,13 +689,18 @@ loss. Its honest summary is narrower than the numbers first suggest. It makes th
 ranking *everything* by about 0.022 MRR and it improves the emerging subset by about 0.009;
 the emerging gain is marginal at three seeds; and the truncation control shows that the operative
 mechanism is a reduction of chain information during training, not the reproduction of the test-time
-input distribution we originally hypothesised. Two things nonetheless survive. First, the
+input distribution we originally hypothesised. Two things nonetheless survive on ICEWS14. First, the
 improvement is not confined to the subset we report — the full ranking moves by four times its
 noise floor, in every seed, in every frequency bucket — which is precisely what the
 subset-targeted calibration could not deliver. Second, the two changes compose: bolting the
 inference-time correction onto the retrained model reaches 0.1846 on emerging and 0.3634
 overall, against 0.1611 and 0.3403 for the released configuration we reproduce — and
 0.1687, the single number the paper reports on the emerging subset under the raw protocol.
+
+Both of those statements are about ICEWS14. On ICEWS05-15 the same change clears neither axis
+(Table tab:transfer), so what we claim is a dataset-local improvement with a measured
+mechanism, not a generally transferable one. The distance between those two readings is the most
+useful thing this section reports.
 
 We state the negative half as prominently as the positive one. A mechanically motivated story
 ("train on the distribution you are tested on") was measured, controlled, and then withdrawn: the
@@ -837,6 +868,10 @@ median query is 19 days old (F5).
 reported with three and does not show it (Section 4, F1). ICEWS18 was excluded because it peaked
 at 7,882 of 8,151 MiB and needed about 25 min per epoch, which is not viable on the
 available hardware.
+- The repair is established on one dataset. On ICEWS05-15 three paired seeds put both axes inside
+the floor we pre-registered (Table tab:transfer), so the improvement is reported as
+dataset-local; whether it appears on a third dataset is untested, and the calibration-versus-B
+ordering on ICEWS05-15 rests on one seed.
 - The AdaTKG comparison is with a number published by a third party, not with a run we performed.
 We can audit their code and their reported configuration, and we did, but we cannot audit their
 training logs, which they do not release. This is why F1 ends without an explanation rather than
@@ -862,6 +897,7 @@ Builds every table in F1 from the raw outputs & `paper\_tables.py` \\
 Per-epoch (valid, test) trajectories, F3 & `trajectory.py` \\
 Staleness distribution behind F5 & `gap\_stats.py` \\
 Evaluation driver for the secondary dataset & `eval\_0515\_all\_seeds.py` \\
+Paired transfer table, Table tab:transfer & `eval\_ab\_0515.py` \\
 Slice analysis & `slice\_analysis.py` \\
 Builds `experiments.json` from raw outputs & `collect\_results.py` \\
 Every number used in this paper & `experiments.json` \\

@@ -272,9 +272,17 @@ information, not the cold-start simulation we originally proposed — that readi
 paper. Full-query MRR moves up in all six frequency buckets, but only the zero-history bucket clears
 bucket-level noise.
 
+**It does not transfer to ICEWS05-15.** Three paired seeds on the dataset where the reproduction
+succeeds put both axes inside the same floor: emerging +0.0030 (sd 0.0013, paired t = 4.0, p ≈ 0.06)
+and full ranking +0.0082 (sd 0.0098, 95% interval ±0.024). The earlier single-seed reading of +0.0193
+on the full ranking was one seed whose released baseline was the lowest of the three (0.4395 against
+0.4798 and 0.4692), and B's own three full-ranking scores spread over 0.022 — more than the effect.
+The repair is therefore reported as an ICEWS14 result, and that single-seed claim is withdrawn.
+
 Scripts: `run_ab.ps1` (variants A/A2/B/Btrunc), `ab_compare.py` (evaluation + paired table),
 `ab_buckets.py` (frequency stratification), `calib_on_b.py` (calibration on top of B),
-`eval_baseline_dump.py`, `release/add_repair.py` (regenerates the `repair` block of
+`eval_baseline_dump.py`, `eval_ab_0515.py` (the paired ICEWS05-15 transfer table),
+`release/add_repair.py` (regenerates the `repair` block of
 `experiments.json`). Patches 11, 11b, 12, 12b in `patches/transfir_fixes.patch`.
 
 ## Running the analysis scripts

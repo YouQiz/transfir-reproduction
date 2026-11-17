@@ -1496,21 +1496,80 @@
       }
     },
     "icews0515_transfer": {
-      "note": "Does the repair survive a change of dataset? One seed on ICEWS05-15, the dataset where the reproduction succeeds. The full-ranking gain transfers, the emerging gain does not, and the validation-fitted calibration selects alpha=0 on B, so B+calibration is B.",
-      "baseline_seed42_main_evaluator": {
-        "emerging": 0.2125,
-        "all_query": 0.4395
+      "note": "Does the repair survive a change of dataset? Three paired seeds on ICEWS05-15, the dataset where the reproduction succeeds. Neither axis clears the 0.0059 floor we pre-registered for a three-versus-three comparison, so the earlier single-seed claim that the full-ranking gain transfers is withdrawn and the repair is reported as an ICEWS14 result.",
+      "seeds": [
+        1,
+        2,
+        42
+      ],
+      "per_seed": {
+        "1": {
+          "released": {
+            "emerging": 0.2199,
+            "all_query": 0.4798
+          },
+          "B": {
+            "emerging": 0.2214,
+            "all_query": 0.4807
+          },
+          "delta": {
+            "emerging": 0.0015,
+            "all_query": 0.0008
+          }
+        },
+        "2": {
+          "released": {
+            "emerging": 0.2193,
+            "all_query": 0.4692
+          },
+          "B": {
+            "emerging": 0.2224,
+            "all_query": 0.4737
+          },
+          "delta": {
+            "emerging": 0.0031,
+            "all_query": 0.0045
+          }
+        },
+        "42": {
+          "released": {
+            "emerging": 0.2125,
+            "all_query": 0.4395
+          },
+          "B": {
+            "emerging": 0.2167,
+            "all_query": 0.4588
+          },
+          "delta": {
+            "emerging": 0.0042,
+            "all_query": 0.0193
+          }
+        }
       },
-      "B_seed42_main_evaluator": {
-        "emerging": 0.2167,
-        "all_query": 0.4588
+      "mean": {
+        "released": {
+          "emerging": 0.2172,
+          "all_query": 0.4628
+        },
+        "B": {
+          "emerging": 0.2202,
+          "all_query": 0.471
+        },
+        "delta": {
+          "emerging": 0.003,
+          "all_query": 0.0082
+        },
+        "sd": {
+          "emerging": 0.0013,
+          "all_query": 0.0098
+        },
+        "ci95_emerging": 0.0033
       },
-      "delta": {
-        "emerging": 0.0042,
-        "all_query": 0.0193
+      "floors": {
+        "one_vs_one": 0.0103,
+        "three_vs_three": 0.0059
       },
-      "seed_matched_single_vs_single_floor": 0.0103,
-      "calibration": {
+      "calibration_seed42_only": {
         "released_alpha": 0.25,
         "B_alpha": 0.0,
         "released_raw_emerging": 0.212,

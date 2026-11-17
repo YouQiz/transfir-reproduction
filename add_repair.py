@@ -245,26 +245,51 @@ def main():
                 abl["runs"][k]["delta_emerging"] = r4(r["emerging"] - b["emerging"])
     repair["ablation_ties"] = abl
 
-    # ---- ICEWS05-15 transfer (single seed) --------------------------------
+    # ---- ICEWS05-15 transfer (three paired seeds) -------------------------
+    # Rebuilt from eval_ab_0515_B_summary.json (written by the repo's eval_ab_0515.py),
+    # so no number in this block is typed by hand.
     tr = {
-        "note": ("Does the repair survive a change of dataset? One seed on ICEWS05-15, the "
-                 "dataset where the reproduction succeeds. The full-ranking gain transfers, "
-                 "the emerging gain does not, and the validation-fitted calibration selects "
-                 "alpha=0 on B, so B+calibration is B."),
-        "baseline_seed42_main_evaluator": {"emerging": 0.2125, "all_query": 0.4395},
-        "B_seed42_main_evaluator": {"emerging": 0.2167, "all_query": 0.4588},
-        "delta": {"emerging": 0.0042, "all_query": 0.0193},
-        "seed_matched_single_vs_single_floor": 0.0103,
-        "calibration": {
-            "released_alpha": 0.25,
-            "B_alpha": 0.0,
-            "released_raw_emerging": 0.2120,
-            "released_cal_emerging": 0.2203,
-            "B_raw_emerging": 0.2152,
-            "B_cal_emerging": 0.2152,
-            "released_delta_emerging": 0.0083,
-            "B_delta_emerging": 0.0,
-        },
+        "note": ("Does the repair survive a change of dataset? Three paired seeds on ICEWS05-15, "
+                 "the dataset where the reproduction succeeds. Neither axis clears the 0.0059 "
+                 "floor we pre-registered for a three-versus-three comparison, so the earlier "
+                 "single-seed claim that the full-ranking gain transfers is withdrawn and the "
+                 "repair is reported as an ICEWS14 result."),
+    }
+    p = ROOT / "eval_ab_0515_B_summary.json"
+    if p.exists():
+        js = json.loads(p.read_text(encoding="utf-8"))
+        tr["seeds"] = js["seeds"]
+        tr["per_seed"] = {
+            str(r["seed"]): {
+                "released": {"emerging": r4(r["base_emerging"]),
+                             "all_query": r4(r["base_all"])},
+                "B": {"emerging": r4(r["emerging"]), "all_query": r4(r["all"])},
+                "delta": {"emerging": r4(r["emerging"] - r["base_emerging"]),
+                          "all_query": r4(r["all"] - r["base_all"])},
+            }
+            for r in js["per_seed"]
+        }
+        tr["mean"] = {
+            "released": {"emerging": r4(st.mean([r["base_emerging"] for r in js["per_seed"]])),
+                         "all_query": r4(st.mean([r["base_all"] for r in js["per_seed"]]))},
+            "B": {"emerging": r4(st.mean([r["emerging"] for r in js["per_seed"]])),
+                  "all_query": r4(st.mean([r["all"] for r in js["per_seed"]]))},
+            "delta": {"emerging": r4(js["delta_emerging"]),
+                      "all_query": r4(js["delta_all"])},
+            "sd": {"emerging": r4(js["sd_emerging"]), "all_query": r4(js["sd_all"])},
+            "ci95_emerging": r4(js["ci95_emerging"]),
+        }
+        tr["floors"] = js["floors"]
+    # single-seed calibration observation, kept as such (no paired claim made)
+    tr["calibration_seed42_only"] = {
+        "released_alpha": 0.25,
+        "B_alpha": 0.0,
+        "released_raw_emerging": 0.2120,
+        "released_cal_emerging": 0.2203,
+        "B_raw_emerging": 0.2152,
+        "B_cal_emerging": 0.2152,
+        "released_delta_emerging": 0.0083,
+        "B_delta_emerging": 0.0,
     }
     repair["icews0515_transfer"] = tr
 
