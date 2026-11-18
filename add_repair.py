@@ -348,26 +348,42 @@ def main():
             "codebook_perplexity_repaired_max": 25.87,
             "codewords_alive": 50,
         }
-        # attribution: revival alone (Frev) vs revival + indexing fix (F), seed 42
-        frev = (repair["variants"].get("Frev") or {}).get("per_seed", {}).get("42")
-        f42 = f_rows["per_seed"]["42"]
-        if frev:
-            repair["codebook_repair"]["attribution_seed42"] = {
-                "baseline_emerging": f42["baseline_emerging"],
-                "baseline_all_query": f42["baseline_all_query"],
-                "revival_only_emerging": frev["emerging"],
-                "revival_only_all_query": frev["all_query"],
-                "revival_plus_index_fix_emerging": f42["emerging"],
-                "revival_plus_index_fix_all_query": f42["all_query"],
-                "revival_only_delta_emerging": frev["delta_emerging"],
-                "revival_only_delta_all_query": frev["delta_all_query"],
-                "index_fix_adds_delta_emerging": r4(f42["emerging"] - frev["emerging"]),
-                "index_fix_adds_delta_all_query": r4(f42["all_query"] - frev["all_query"]),
-                "note": ("The correct indexing (codeword as prototype) is the more damaging of "
-                         "the two. Reading: with the defect, the drift MLP is conditioned on the "
-                         "embedding of entity k, i.e. 50 fixed rows reused as a per-type "
-                         "embedding table; replacing them with quantised centroids makes the "
-                         "second input redundant with the first."),
+        # attribution: revival alone (Frev) vs revival + indexing fix (F), three seeds
+        fr = (repair["variants"].get("Frev") or {}).get("per_seed", {})
+        shared = sorted(set(fr) & set(f_rows["per_seed"]))
+        if shared:
+            diffs = [f_rows["per_seed"][s]["emerging"] - fr[s]["emerging"] for s in shared]
+            diffs_all = [f_rows["per_seed"][s]["all_query"] - fr[s]["all_query"] for s in shared]
+            frev_delta = [fr[s]["delta_emerging"] for s in shared]
+            repair["codebook_repair"]["attribution"] = {
+                "note": ("Three seeds. Revival-only (Frev) and revival-plus-indexing-fix (F) are "
+                         "both at or below baseline, and the per-seed difference between them "
+                         "changes sign, so which of the two repairs does the damage is not "
+                         "resolvable: the earlier single-seed reading is withdrawn."),
+                "seeds": [int(s) for s in shared],
+                "per_seed": {
+                    s: {
+                        "baseline_emerging": f_rows["per_seed"][s]["baseline_emerging"],
+                        "revival_only_emerging": fr[s]["emerging"],
+                        "revival_plus_index_fix_emerging": f_rows["per_seed"][s]["emerging"],
+                        "revival_only_delta_emerging": fr[s]["delta_emerging"],
+                        "index_fix_adds_delta_emerging": r4(
+                            f_rows["per_seed"][s]["emerging"] - fr[s]["emerging"]),
+                        "index_fix_adds_delta_all_query": r4(
+                            f_rows["per_seed"][s]["all_query"] - fr[s]["all_query"]),
+                    }
+                    for s in shared
+                },
+                "mean": {
+                    "revival_only_emerging": r4(st.mean([fr[s]["emerging"] for s in shared])),
+                    "revival_plus_index_fix_emerging": f_rows["mean_emerging"],
+                    "revival_only_delta_emerging": r4(st.mean(frev_delta)),
+                    "revival_only_delta_emerging_sd": r4(st.stdev(frev_delta)) if len(frev_delta) > 1 else 0.0,
+                    "index_fix_adds_delta_emerging": r4(st.mean(diffs)),
+                    "index_fix_adds_delta_emerging_sd": r4(st.stdev(diffs)) if len(diffs) > 1 else 0.0,
+                    "index_fix_adds_delta_all_query": r4(st.mean(diffs_all)),
+                    "sign_changes": sum(1 for a, b in zip(diffs, diffs[1:]) if a * b < 0),
+                },
             }
 
     path = HERE / "experiments.json"

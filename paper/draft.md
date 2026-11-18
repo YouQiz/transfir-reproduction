@@ -531,13 +531,16 @@ bias that the correction was removing.
 | A2 | fixed prior | 1 | 0.1759 | +0.0154 | 0.3179 | -0.0287 |
 | B | blank 15% chains | 3 | 0.1701 | +0.0090 | 0.3627 | +0.0224 |
 | Btrunc | truncate to 1 hop | 3 | 0.1673 | +0.0062 | 0.3559 | +0.0156 |
+| F | revive + indexing fix | 3 | 0.1382 | -0.0229 | 0.3195 | -0.0208 |
+| Frev | revive only | 3 | 0.1353 | -0.0259 | 0.3171 | -0.0232 |
 | released + calib.^ | — | 3 | 0.1816 | +0.0205 | 0.3411 | +0.0009 |
 | B + calib.^ | blank + calibration | 3 | **0.1846** | +0.0235 | **0.3634** | +0.0231 |
 
 *Repair attempts on ICEWS14, raw (unfiltered) ranking, seed-matched baselines. Single-seed
 rows are seed 42 against its own three-run baseline; three-seed rows average seeds 42,1,2. B and
 Btrunc differ by less than the three-seed noise floor on both axes (Section sec:repair), so
-the ordering between them should not be read as a result.
+the ordering between them should not be read as a result; F and Frev likewise, whose per-seed
+difference changes sign.
 ^ two calibration rows are measured by the calibration evaluator, whose raw reference is
 0.1629 rather than 0.1611 (a 0.0018 code-path difference in tie handling); their Δ is
 taken against the released row of this table, and the calibration step's *own* effect is
@@ -613,16 +616,20 @@ calibration result above paints, where a per-entity constant offset alone is wor
 emerging subset. We report this as the third negative result of the paper, and as a warning: a defect
 that is visible in the code is not automatically a defect that costs accuracy.
 
-Abbreviated attribution, seed 42, isolates which of the two repairs does the damage. Revival alone
-gives 0.1476 on emerging (-0.0129 against the 0.1605 baseline) and 0.3496 on the full ranking
-(+0.0030, i.e. nothing). Adding the indexing fix takes emerging to 0.1399 (-0.0077 further) and
-the full ranking to 0.3121 (-0.0375 further). The semantically correct change is the
-destructive one. Our reading is that the defect accidentally implements a per-type embedding table:
-with codeword k the MLP is conditioned on the embedding of entity k, i.e. on 50 fixed rows that
-training can shape into type embeddings. Replacing those rows with quantised centroids makes the
-second input nearly redundant with the first, and the MLP loses the information it was using. We
-state this as a hypothesis, not a demonstrated mechanism: it fits the observation that the degenerate
-codebook behaves like a low-rank shared bias, but it is not isolated.
+We first attributed the damage to the indexing fix, on one seed, and three seeds do not support it.
+Revival alone (Frev) gives 0.1353 on emerging (-0.0259 against the matched baselines, sd 0.0154)
+and 0.3171 on the full ranking (-0.0232); adding the indexing fix gives 0.1382 (-0.0229, sd
+0.0033). The per-seed difference between the two arms is +0.0077, +0.0049 and -0.0213: it
+changes sign, and its mean, +0.0029 with sd 0.0160, is a fifth of its own spread. What survives is
+weaker but still worth stating: *both* repairs cost accuracy, revival included, so the regression
+is not an artefact of the one change that looks semantically wrong.
+
+The reason a repair hurts is, we think, that the collapse was load-bearing, and this part of the
+reading does not depend on the withdrawn split (Section above): the drift vector is a mean over the
+queries assigned to a codeword, so 50 live codewords divide the same queries into 50 noisy estimates
+where one collapsed codeword gives a single stable shared shift. The sharper hypothesis we offered
+with the single-seed split — that the defect doubles as a 50-row per-type embedding table — rested
+entirely on that split and is dropped.
 
 | prior interactions | queries | released | B (3 seeds) | Δ |
 |---|---|---|---|---|
@@ -722,6 +729,13 @@ control reproduces most of the effect with a change that has no such interpretat
 +0.0028 / +0.0068 difference between emptying and truncating is not resolvable at three seeds,
 and we would need either far more seeds or a mechanism probe (for example instrumenting codebook
 usage and the drift term) to call it either way.
+
+Three further claims were withdrawn in the same way, and they are worth listing because each was
+written from a single seed and each had a plausible mechanism story: the transfer of the repair to
+ICEWS05-15, the reading that the retrained model had already absorbed the bias the calibration
+removes, and the attribution of the codebook regression to the indexing fix. In every case two more
+seeds changed the answer, and in one case they reversed the sign. The pattern is the same one F1
+reports at the level of published numbers: on this pipeline a single run is not evidence.
 
 ## Robustness across Temporal Splits
 

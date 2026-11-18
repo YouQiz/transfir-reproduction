@@ -1246,6 +1246,8 @@
       },
       "Frev": {
         "seeds": [
+          1,
+          2,
           42
         ],
         "per_seed": {
@@ -1257,13 +1259,31 @@
             "baseline_all_query": 0.3466,
             "delta_emerging": -0.0129,
             "delta_all_query": 0.003
+          },
+          "1": {
+            "emerging": 0.1381,
+            "adjusted_emerging": 0.1381,
+            "all_query": 0.3195,
+            "baseline_emerging": 0.1598,
+            "baseline_all_query": 0.3321,
+            "delta_emerging": -0.0218,
+            "delta_all_query": -0.0126
+          },
+          "2": {
+            "emerging": 0.1201,
+            "adjusted_emerging": 0.1201,
+            "all_query": 0.2822,
+            "baseline_emerging": 0.163,
+            "baseline_all_query": 0.3421,
+            "delta_emerging": -0.0429,
+            "delta_all_query": -0.0599
           }
         },
-        "mean_emerging": 0.1476,
-        "mean_all_query": 0.3496,
-        "mean_delta_emerging": -0.0129,
-        "mean_delta_all_query": 0.003,
-        "sd_delta_emerging": null
+        "mean_emerging": 0.1352,
+        "mean_all_query": 0.3171,
+        "mean_delta_emerging": -0.0259,
+        "mean_delta_all_query": -0.0232,
+        "sd_delta_emerging": 0.0154
       }
     },
     "B_plus_calibration": {
@@ -1682,18 +1702,49 @@
       "codebook_perplexity_repaired_min": 18.31,
       "codebook_perplexity_repaired_max": 25.87,
       "codewords_alive": 50,
-      "attribution_seed42": {
-        "baseline_emerging": 0.1605,
-        "baseline_all_query": 0.3466,
-        "revival_only_emerging": 0.1476,
-        "revival_only_all_query": 0.3496,
-        "revival_plus_index_fix_emerging": 0.1399,
-        "revival_plus_index_fix_all_query": 0.3121,
-        "revival_only_delta_emerging": -0.0129,
-        "revival_only_delta_all_query": 0.003,
-        "index_fix_adds_delta_emerging": -0.0077,
-        "index_fix_adds_delta_all_query": -0.0375,
-        "note": "The correct indexing (codeword as prototype) is the more damaging of the two. Reading: with the defect, the drift MLP is conditioned on the embedding of entity k, i.e. 50 fixed rows reused as a per-type embedding table; replacing them with quantised centroids makes the second input redundant with the first."
+      "attribution": {
+        "note": "Three seeds. Revival-only (Frev) and revival-plus-indexing-fix (F) are both at or below baseline, and the per-seed difference between them changes sign, so which of the two repairs does the damage is not resolvable: the earlier single-seed reading is withdrawn.",
+        "seeds": [
+          1,
+          2,
+          42
+        ],
+        "per_seed": {
+          "1": {
+            "baseline_emerging": 0.1598,
+            "revival_only_emerging": 0.1381,
+            "revival_plus_index_fix_emerging": 0.1332,
+            "revival_only_delta_emerging": -0.0218,
+            "index_fix_adds_delta_emerging": -0.0049,
+            "index_fix_adds_delta_all_query": 0.0022
+          },
+          "2": {
+            "baseline_emerging": 0.163,
+            "revival_only_emerging": 0.1201,
+            "revival_plus_index_fix_emerging": 0.1414,
+            "revival_only_delta_emerging": -0.0429,
+            "index_fix_adds_delta_emerging": 0.0213,
+            "index_fix_adds_delta_all_query": 0.0424
+          },
+          "42": {
+            "baseline_emerging": 0.1605,
+            "revival_only_emerging": 0.1476,
+            "revival_plus_index_fix_emerging": 0.1399,
+            "revival_only_delta_emerging": -0.0129,
+            "index_fix_adds_delta_emerging": -0.0077,
+            "index_fix_adds_delta_all_query": -0.0375
+          }
+        },
+        "mean": {
+          "revival_only_emerging": 0.1353,
+          "revival_plus_index_fix_emerging": 0.1382,
+          "revival_only_delta_emerging": -0.0259,
+          "revival_only_delta_emerging_sd": 0.0154,
+          "index_fix_adds_delta_emerging": 0.0029,
+          "index_fix_adds_delta_emerging_sd": 0.016,
+          "index_fix_adds_delta_all_query": 0.0024,
+          "sign_changes": 2
+        }
       }
     }
   }
